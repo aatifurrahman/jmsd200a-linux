@@ -28,5 +28,15 @@ From `linux-amlogic-sc2` `sc2-v7.3.9-v6.0` (`f071cbe4f`):
 7. **Wireless:** `rtw88_8822cs` SDIO support (`RTL8822CS` runtime-only FW fallback).
 8. **Future (`beta4`+):** HDMI CEC (`aocec@fe044000`), IR keymaps, `cpuidle`/suspend-resume, Mesa `26.3` close-window fix.
 
+### Ground-Truth SC2 HDMI-CEC Hardware Notes (from stock Android `vendor_boot_b.img` DTB)
+- **Base / Size:** `0xfe044000` / `0x300` (`apb4` offset `0x44000`)
+- **IRQ:** `hdmi_aocecb` = `<GIC_SPI 180 IRQ_TYPE_EDGE_RISING>` (`0xb4`); `hdmi_aocec` = SPI `179` (`0xb3`)
+- **Pinmux (`ee_cecb`):** `GPIOH_3`, function `cec_b` (`AML_PINMUX(AMLOGIC_GPIO_H, 3, 5)`)
+- **Clocks:** `cecb_32k_clkout` (`CLKID_CECB_32K_CLKOUT = 21`, in `clkc_periphs` `0xfe000090`/`0x94` — currently disabled `N` at `24 MHz` instead of `32.768 kHz`) + bus gate `s4_cec` (`CLKID_CEC = 175`, enabled `Y` at `166.67 MHz`)
+- **Reset:** `RESET_CEC = 89` (`amlogic,meson-s4-reset.h`)
+- **Why `ao-cec-g12a.c` cannot be enabled via DTS alone:**
+  1. `meson_ao_cec_g12a_setup_clk()` writes clock dividers to `aocec + 0x00/0x04`, whereas SC2 moved them into `clkc_periphs` (`CLKCTRL_CECB_CTRL0/1`).
+  2. `meson_ao_cec_g12a_probe()` writes `CECB_GEN_CNTL_RESET` with `SYS_CLK_EN=0`/`CLK_ENABLE=0` and registers the adapter before enabling the controller clock (causes AO/APB4 bus stall on `.adap_log_addr()`).
+
 ## 3. Build Config Note
 Keep `scripts/07_build_kernel_from_source.sh` non-interactive (`olddefconfig`) and run with `scripts/01_build_artifacts.py` to repack `ANDROID! v2` + 5 zero-dep USB modules (`phy-meson-g12a-usb2.ko`, `phy-meson-g12a-usb3-pcie.ko`, `dwc3.ko`, `dwc3-meson-g12a.ko`, `uas.ko`).
