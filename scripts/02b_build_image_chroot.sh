@@ -41,6 +41,8 @@ MESA_BACKPORTS=false
 AUTOLOGIN=false
 FW_DIR=""
 BT_FW_DIR=""
+EXTRA_DEBS_DIR=""
+WITH_BT_AAC=false
 USE_HOST_RTW88=true
 
 while [[ $# -gt 0 ]]; do
@@ -59,6 +61,8 @@ while [[ $# -gt 0 ]]; do
         --autologin) AUTOLOGIN=true; shift ;;
         --fw-dir) FW_DIR="$2"; shift 2 ;;
         --bt-fw-dir) BT_FW_DIR="$2"; shift 2 ;;
+        --extra-debs) EXTRA_DEBS_DIR="$2"; shift 2 ;;
+        --with-bt-aac) WITH_BT_AAC=true; shift ;;
         --no-host-rtw88) USE_HOST_RTW88=false; shift ;;
         *) echo "Unknown arg: $1" >&2; exit 2 ;;
     esac
@@ -230,13 +234,47 @@ ln -sf /etc/systemd/system/jmsd200a-audio.service "$MNT/etc/systemd/system/multi
 ln -sf /etc/systemd/system/tee-supplicant.service "$MNT/etc/systemd/system/multi-user.target.wants/tee-supplicant.service"
 ln -sf /etc/systemd/system/jmsc200a-vdec.service "$MNT/etc/systemd/system/multi-user.target.wants/jmsc200a-vdec.service"
 
-# Media / VA-API env files (used with jmsc200a-libva-v4l2-request .deb if present)
+# Media / VA-API env files & beta3 helper overlays
 install -D -m 644 "$ROOTFS_OVR/50-jmsc200a-vaapi.conf" "$MNT/etc/environment.d/50-jmsc200a-vaapi.conf"
 install -D -m 644 "$ROOTFS_OVR/jmsc200a-vaapi.sh" "$MNT/etc/profile.d/jmsc200a-vaapi.sh"
+install -D -m 644 "$ROOTFS_OVR/media/51-jmsc200a-firefox-rdd.conf" "$MNT/etc/environment.d/51-jmsc200a-firefox-rdd.conf"
+install -D -m 644 "$ROOTFS_OVR/media/jmsc200a-firefox-policies.json" "$MNT/etc/firefox/policies/policies.json"
+install -D -m 644 "$ROOTFS_OVR/media/jmsc200a-firefox-policies.json" "$MNT/etc/firefox-esr/policies/policies.json"
+install -D -m 644 "$ROOTFS_OVR/media/MEDIA.txt" "$MNT/usr/local/share/doc/jmsc200a/MEDIA.txt"
+install -D -m 755 "$ROOTFS_OVR/jmsc200a-usb-mode.sh" "$MNT/usr/local/sbin/jmsc200a-usb-mode"
+install -D -m 644 "$ROOTFS_OVR/jmsc200a-usb-mode.service" "$MNT/etc/systemd/system/jmsc200a-usb-mode.service"
+install -D -m 644 "$ROOTFS_OVR/jmsc200a-usb0-nm.conf" "$MNT/etc/NetworkManager/conf.d/50-jmsc200a-usb0.conf"
+install -D -m 755 "$ROOTFS_OVR/jmsc200a-debug.sh" "$MNT/usr/local/sbin/jmsc200a-debug"
+install -D -m 644 "$ROOTFS_OVR/jmsc200a-debug.service" "$MNT/etc/systemd/system/jmsc200a-debug.service"
+install -D -m 644 "$ROOTFS_OVR/jmsc200a-boost.conf.disabled" "$MNT/usr/local/share/jmsc200a/jmsc200a-boost.conf.disabled"
+install -D -m 755 "$ROOTFS_OVR/jmsc200a-browser.sh" "$MNT/usr/local/sbin/jmsc200a-browser"
+install -D -m 755 "$ROOTFS_OVR/jmsc200a-widevine.sh" "$MNT/usr/local/sbin/jmsc200a-widevine"
+install -D -m 755 "$ROOTFS_OVR/jmsc200a-bt-aac.sh" "$MNT/usr/local/sbin/jmsc200a-bt-aac"
+
 VAAPI_DEB="$(find "$ARTIFACTS" -maxdepth 1 -name 'jmsc200a-libva-v4l2-request_*_arm64.deb' | head -n 1)"
 if [ -n "$VAAPI_DEB" ]; then
     echo "Staging VA-API driver: $(basename "$VAAPI_DEB")"
     cp "$VAAPI_DEB" "$MNT/tmp/vaapi-driver.deb"
+fi
+
+if [ -n "$EXTRA_DEBS_DIR" ]; then
+    [ -d "$EXTRA_DEBS_DIR" ] || { echo "Missing --extra-debs dir: $EXTRA_DEBS_DIR" >&2; exit 1; }
+    mkdir -p "$MNT/tmp/extra-debs" "$MNT/tmp/extra-debs-nonfree"
+    for deb in "$EXTRA_DEBS_DIR"/*.deb; do
+        [ -f "$deb" ] || continue
+        base="$(basename "$deb")"
+        if [[ "$base" == jmsc200a-pipewire-bt-aac_*.deb ]]; then
+            if [ "$WITH_BT_AAC" = true ]; then
+                echo "Staging extra non-free-dep deb (personal): $base"
+                cp "$deb" "$MNT/tmp/extra-debs-nonfree/"
+            else
+                echo "Skipping $base (non-free libfdk-aac dep; pass --with-bt-aac for personal image)"
+            fi
+            continue
+        fi
+        echo "Staging extra deb: $base"
+        cp "$deb" "$MNT/tmp/extra-debs/"
+    done
 fi
 
 if [ "$MESA_BACKPORTS" = true ]; then
@@ -322,9 +360,21 @@ if [ "$MESA_BACKPORTS" = "true" ]; then
     dpkg-query -W libegl-mesa0 libgl1-mesa-dri 2>/dev/null || true
 fi
 if [ -f /tmp/vaapi-driver.deb ]; then
-    dpkg -i /tmp/vaapi-driver.deb || apt-get \$APT_OPTS install -y -f
+    dpkg -i /tmp/vaapi-driver.deb || apt-get \$APT_OPTS install -y --no-install-recommends -f
     rm -f /tmp/vaapi-driver.deb
 fi
+if [ -d /tmp/extra-debs ] && ls /tmp/extra-debs/*.deb >/dev/null 2>&1; then
+    dpkg -i /tmp/extra-debs/*.deb || apt-get \$APT_OPTS install -y --no-install-recommends -f
+    rm -rf /tmp/extra-debs
+fi
+if [ -d /tmp/extra-debs-nonfree ] && ls /tmp/extra-debs-nonfree/*.deb >/dev/null 2>&1; then
+    echo "deb http://deb.debian.org/debian trixie non-free" > /etc/apt/sources.list.d/jmsc200a-tmp-nonfree.list
+    apt-get \$APT_OPTS update
+    dpkg -i /tmp/extra-debs-nonfree/*.deb || apt-get \$APT_OPTS install -y --no-install-recommends -f
+    rm -f /etc/apt/sources.list.d/jmsc200a-tmp-nonfree.list
+    rm -rf /tmp/extra-debs-nonfree
+fi
+rm -rf /tmp/extra-debs /tmp/extra-debs-nonfree
 sed -i 's/^# *en_US.UTF-8 UTF-8/en_US.UTF-8 UTF-8/' /etc/locale.gen
 locale-gen en_US.UTF-8
 update-locale LANG=en_US.UTF-8

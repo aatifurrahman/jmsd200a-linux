@@ -74,6 +74,8 @@ def collect_dir(repo: pathlib.Path, rel: str):
 def main() -> None:
     ap = argparse.ArgumentParser(description="Build jmsd200a-linux release installer zip")
     ap.add_argument("--prebuilt", type=pathlib.Path, default=None)
+    ap.add_argument("--debs-dir", type=pathlib.Path, default=None, help="Directory of extra redistributable .debs (default: ./out/debs)")
+    ap.add_argument("--no-extra-debs", action="store_true", help="Do not bundle extra .debs from --debs-dir")
     ap.add_argument("--out", type=pathlib.Path, default=None)
     ap.add_argument("--version", default=None)
     ap.add_argument("--lite", action="store_true", help="Exclude rootfs/modules tarballs (small boot+tools zip)")
@@ -81,6 +83,7 @@ def main() -> None:
 
     repo = pathlib.Path(__file__).resolve().parent.parent
     prebuilt = args.prebuilt or (repo / "prebuilt")
+    debs_dir = args.debs_dir or (repo / "out" / "debs")
     out_dir = args.out or (repo / "out")
     ver = args.version or (repo / "VERSION").read_text().strip()
     suffix = "-lite" if args.lite else ""
@@ -118,6 +121,14 @@ def main() -> None:
         if not p.is_file():
             raise SystemExit(f"Missing {p}")
         entries.append((p, f"payload/{name}"))
+
+    # Optionally bundle built free .debs (exclude pipewire-bt-aac which depends on non-free libfdk-aac)
+    if not args.no_extra_debs and debs_dir.is_dir():
+        for p in sorted(debs_dir.glob("*.deb")):
+            if p.name.startswith("jmsc200a-pipewire-bt-aac_"):
+                print(f"SKIP non-free-dep deb from release zip: {p.name}")
+                continue
+            entries.append((p, f"payload/debs/{p.name}"))
 
     # Safety & integrity checks
     seen = set()
