@@ -1,6 +1,6 @@
 # Build outputs & generated images (may contain unit firmware)
 out/
-build/
+build-*/
 firmware/
 .dl/
 *.img
