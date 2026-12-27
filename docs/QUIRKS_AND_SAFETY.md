@@ -40,6 +40,7 @@ Every trap encountered during bring-up and how it is permanently handled in this
     - Switching LightDM `user-session=lxqt-wayland` in `/etc/lightdm/lightdm.conf.d/50-jmsd.conf` launches `labwc` (`Type=wayland`, `Xwayland :0`).
     - **First-run loop:** If `~/.config/lxqt/session.conf` lacks `compositor=labwc`, `startlxqtwayland` launches `labwc -C /usr/share/lxqt/wayland/firstrun -S lxqt-config-session` — closing that window exits the session and autologin loops right back into it.
     - **Fix:** Add `compositor=labwc` under `[General]` in `~/.config/lxqt/session.conf`, then `sudo systemctl restart lightdm` (creates `~/.config/labwc/` and launches `lxqt-session`, `lxqt-panel`, `pcmanfm-qt`, and `swaybg`).
+    - **Mi TV resolution & blanking:** `labwc` picks the EDID preferred mode (`1360x768`) and enables `swayidle` (5-min `wlopm --off`, dropping HDMI TMDS/ELD). Install `wlr-randr`, comment out `swayidle` in `~/.config/labwc/autostart`, and add `wlr-randr --output HDMI-A-1 --mode 1920x1080@60 >/dev/null 2>&1 &`.
     - Revert to Xorg at any time: set `user-session=lxqt` and run `sudo systemctl restart lightdm`.
 15. **`vainfo` over non-interactive SSH:**
     - `/etc/environment.d/50-jmsc200a-vaapi.conf` sets `LIBVA_DRIVER_NAME=v4l2_request` for desktop/user sessions. Over plain SSH, pass `LIBVA_DRIVER_NAME=v4l2_request vainfo --display drm --device /dev/dri/renderD128`.
