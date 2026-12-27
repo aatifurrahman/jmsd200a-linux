@@ -65,5 +65,27 @@ vainfo
 
 ---
 
+## Unified Installer & Release Zip Builder
+
+Use [install.sh](install.sh) from either this repo or an unpacked release zip:
+```bash
+./install.sh --verify                              # check SHA256SUMS
+./install.sh --check --stb-ip <STB_IP>             # read-only pre-flight check (box/check.sh)
+./install.sh --backup --stb-ip <STB_IP> --out ./bk # double-SHA-256 backup + pull
+./install.sh --dmesg --stb-ip <STB_IP>             # read DMESG-ML (+56M) & crumb (+60M)
+./install.sh --flash-boot --stb-ip <STB_IP> [--yes]
+./install.sh --boot-usb --stb-ip <STB_IP> --uuid <UUID> [--dry-run]
+./install.sh --restore-android-env --stb-ip <STB_IP>
+```
+
+Build a self-contained, non-proprietary release installer zip (`out/jmsd200a-linux-<VERSION>.zip` + `.sha256`):
+```bash
+python3 scripts/08_build_release_zip.py         # full release zip (includes rootfs & modules)
+python3 scripts/08_build_release_zip.py --lite  # small boot+tools+source zip
+```
+`08_build_release_zip.py` verifies `prebuilt/SHA256SUMS`, blocks any proprietary/personal filenames (`rtl8822*`, `rtw8822*`, `video_ucode*`, `*.ta`, `jmsd-root-*.img`), and generates an internal `SHA256SUMS` covering every file in the archive.
+
+---
+
 ## Building the Kernel From Source Next Time
 See [docs/MAINLINE_KERNEL_ROADMAP.md](docs/MAINLINE_KERNEL_ROADMAP.md) and [scripts/07_build_kernel_from_source.sh](scripts/07_build_kernel_from_source.sh) for applying [patches/kernel/](patches/kernel/) onto `linux-amlogic-sc2` (`sc2-v7.3.9-v6.0`) or preparing the rebase onto Linus' `torvalds/linux`.
