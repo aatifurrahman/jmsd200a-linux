@@ -83,7 +83,7 @@ def build_blkdevparts(part_lines: str, target_boot: str) -> str:
     return out
 
 
-def build_oneshot_env(raw_env: bytes, part_lines: str, usb_uuid: str):
+def build_oneshot_env(raw_env: bytes, part_lines: str, usb_uuid: str, extra_args: str = ""):
     if len(raw_env) != ENV_DEV_SIZE:
         raise RuntimeError(f"Unexpected env size: {len(raw_env)} (expected {ENV_DEV_SIZE})")
     ok0, env, order = parse_env_copy(raw_env[:ENV_COPY_SIZE])
@@ -102,10 +102,11 @@ def build_oneshot_env(raw_env: bytes, part_lines: str, usb_uuid: str):
 
     target_boot = "boot_a" if slot == "_b" else "boot_b"
     ml_usb_parts = build_blkdevparts(part_lines, target_boot)
+    extra = f" {extra_args.strip()}" if extra_args.strip() else ""
     ml_usb_args = (
         "console=ttyS0,921600n8 console=tty0 rw panic=10 loglevel=7 "
         "clk_ignore_unused pd_ignore_unused coherent_pool=2M "
-        f"jkernel=mainline jboot={target_boot} jroot_uuid={usb_uuid}"
+        f"jkernel=mainline jboot={target_boot} jroot_uuid={usb_uuid}{extra}"
     )
     linux_usb_cmd = (
         "setenv bootcmd run storeboot; saveenv; "
@@ -140,6 +141,7 @@ def main() -> None:
     ap.add_argument("--stb-ip", default=None)
     ap.add_argument("--serial", default=None)
     ap.add_argument("--uuid", required=True, help="ext4 UUID of LABEL=jmsd-root USB partition")
+    ap.add_argument("--extra-args", default="", help="Optional extra kernel cmdline args (e.g. usb-storage.quirks=0bc2:2312:u)")
     ap.add_argument("--env-tool", type=pathlib.Path, default=None, help="Path to jmsc200a-env (auto-detected in prebuilt/ or out/)")
     ap.add_argument("--dry-run", action="store_true")
     args = ap.parse_args()
@@ -198,7 +200,7 @@ def main() -> None:
         if rc != 0:
             raise SystemExit(f"Failed to pull live env: {err}")
 
-        new_bytes, target_boot, live_md5, new_md5 = build_oneshot_env(live_p.read_bytes(), part_lines, args.uuid)
+        new_bytes, target_boot, live_md5, new_md5 = build_oneshot_env(live_p.read_bytes(), part_lines, args.uuid, args.extra_args)
         new_p.write_bytes(new_bytes)
         print(f"Prepared one-shot env for {target_boot} (live md5={live_md5}, new md5={new_md5})")
         if args.dry_run:
