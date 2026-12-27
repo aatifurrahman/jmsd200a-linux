@@ -1,0 +1,2 @@
+# Route the JMSD200A sound card to HDMI when it appears (after alsactl restore).
+ACTION=="add", SUBSYSTEM=="sound", KERNEL=="controlC*", ATTRS{id}=="JMSD200A", RUN+="/usr/local/sbin/jmsc200a-audio JMSD200A"

@@ -1,0 +1,15 @@
+[Unit]
+Description=Load Amlogic SC2 hardware video decoder (after firmware and tee-supplicant)
+Requires=tee-supplicant.service
+After=tee-supplicant.service
+ConditionPathExists=/lib/firmware/video_ucode.bin
+ConditionPathExists=/lib/optee_armtz/526fc4fc-7ee6-4a12-96e3-83da9565bce8.ta
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=-/sbin/modprobe aml_vdec_drv
+TimeoutStartSec=60
+
+[Install]
+WantedBy=multi-user.target

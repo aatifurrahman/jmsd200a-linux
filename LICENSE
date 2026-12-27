@@ -1,0 +1,11 @@
+This repository is licensed under the GNU General Public License v2.0 (GPL-2.0-only).
+
+Scope and third-party components:
+- Board DTS (dts/), kernel patch series (patches/kernel/), scripts (scripts/),
+  tools/mkbootv2.py, rootfs/ configs, and documentation (docs/) are GPL-2.0-only.
+- No proprietary OEM firmware (Realtek rtw8822c_* / rtl8822cs_*, Amlogic
+  video_ucode.bin, OP-TEE .ta) is included or distributed in this repository.
+  Each unit inducts its own firmware locally via scripts/00_induct_oem_firmware.sh
+  and rootfs/jmsd200a-vendorfw.py.
+- Locally imported prebuilt binaries in prebuilt/ are gitignored; SHA-256 sums
+  are recorded in prebuilt/SHA256SUMS.

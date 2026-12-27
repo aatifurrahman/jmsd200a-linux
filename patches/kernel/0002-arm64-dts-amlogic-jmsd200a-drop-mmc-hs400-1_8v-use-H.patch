@@ -1,0 +1,31 @@
+From 05ddaf5d2498f48c537e4a0ab0d63f5f7857c904 Mon Sep 17 00:00:00 2001
+From: Mohammad Aatifurrahman <aatifurrahman@live.com>
+Date: Sat, 26 Dec 2026 21:43:17 +0530
+Subject: [PATCH 2/2] arm64: dts: amlogic: jmsd200a: drop mmc-hs400-1_8v (use
+ HS200)
+
+On JMSD200A (BJTD4R eMMC), beta3 hung during the 1 MiB eMMC write (dump_dmesg) with mmc-hs400-1_8v enabled. Removing it drops cleanly to HS200 (200 MHz, 8-bit, 1.80 V) and boots reliably.
+---
+ .../boot/dts/amlogic/meson-sc2-s905x4-jio-jmsd200a.dts      | 6 +++++-
+ 1 file changed, 5 insertions(+), 1 deletion(-)
+
+diff --git a/arch/arm64/boot/dts/amlogic/meson-sc2-s905x4-jio-jmsd200a.dts b/arch/arm64/boot/dts/amlogic/meson-sc2-s905x4-jio-jmsd200a.dts
+index 69e860738..1028b9a23 100644
+--- a/arch/arm64/boot/dts/amlogic/meson-sc2-s905x4-jio-jmsd200a.dts
++++ b/arch/arm64/boot/dts/amlogic/meson-sc2-s905x4-jio-jmsd200a.dts
+@@ -314,7 +314,11 @@ &emmc {
+ 	cap-mmc-highspeed;
+ 	mmc-ddr-1_8v;
+ 	mmc-hs200-1_8v;
+-	mmc-hs400-1_8v;
++	/*
++	 * Do not enable mmc-hs400-1_8v on JMSD200A (BJTD4R eMMC):
++	 * beta3 boot hung during the 1 MiB eMMC write (dump_dmesg)
++	 * until HS400 was dropped, falling back cleanly to HS200 (200 MHz).
++	 */
+ 	max-frequency = <200000000>;
+ 	non-removable;
+ 	disable-wp;
+-- 
+2.53.0
+

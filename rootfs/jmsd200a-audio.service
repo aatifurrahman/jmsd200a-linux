@@ -1,0 +1,14 @@
+[Unit]
+Description=Route JMSD200A ALSA audio path (FRDDR_A -> TDMOUT_B -> TOHDMITX)
+After=sound.target alsa-restore.service
+Before=display-manager.service
+Wants=sound.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/local/sbin/jmsc200a-audio JMSD200A
+TimeoutStartSec=30
+
+[Install]
+WantedBy=multi-user.target

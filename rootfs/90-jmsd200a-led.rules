@@ -1,0 +1,2 @@
+# Apply JMSD200A front LED state when the gpio-leds driver registers.
+ACTION=="add", SUBSYSTEM=="leds", KERNEL=="jmsd:green:power|jmsd:red:power", RUN+="/usr/local/sbin/jmsd200a-led apply"

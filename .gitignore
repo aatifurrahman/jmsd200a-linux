@@ -1,0 +1,19 @@
+# Build outputs & generated images (may contain unit firmware)
+out/
+build/
+firmware/
+.dl/
+*.img
+*.img.*
+*.dtb
+*.tar.gz
+*.deb
+*.deb.sha256
+*.zip
+__pycache__/
+*.pyc
+
+# Keep prebuilt binary imports local (only README.md + SHA256SUMS tracked)
+prebuilt/*
+!prebuilt/README.md
+!prebuilt/SHA256SUMS
