@@ -1,0 +1,8 @@
+# Opt-in 2.1 GHz CPU boost (OFF by default; top speed stays 2.0 GHz / 2004 MHz).
+# To enable:
+#   sudo cp /path/to/jmsc200a-boost.conf.disabled /etc/tmpfiles.d/jmsc200a-boost.conf
+#   sudo systemd-tmpfiles --create /etc/tmpfiles.d/jmsc200a-boost.conf
+# To disable:
+#   sudo rm -f /etc/tmpfiles.d/jmsc200a-boost.conf && sudo reboot
+# (Writing 0 alone is not enough on SC2; reboot required to drop 2.1 GHz.)
+w- /sys/devices/system/cpu/cpufreq/boost - - - - 1
