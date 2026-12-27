@@ -340,7 +340,7 @@ if [ "$DE" != "none" ]; then
         mpv vainfo
     )
     if [ "$DE" = "lxqt" ]; then
-        PKGS+=(openbox lxqt-core lxqt-panel pcmanfm-qt qterminal featherpad)
+        PKGS+=(openbox lxqt-core lxqt-panel pcmanfm-qt qterminal featherpad papirus-icon-theme qt6-svg-plugins wlr-randr)
     else
         PKGS+=(xfce4 xfce4-terminal thunar-volman)
     fi
@@ -395,14 +395,32 @@ if [ "$DE" != "none" ]; then
     } > /etc/lightdm/lightdm.conf.d/50-jmsd.conf
     systemctl enable lightdm
     systemctl set-default graphical.target
-    if [ "$DE" = "lxqt" ] && [ -f /usr/share/lxqt/wallpapers/origami-dark.png ]; then
-        mkdir -p "/home/$UNAME/.config/pcmanfm-qt/lxqt"
-        cat > "/home/$UNAME/.config/pcmanfm-qt/lxqt/settings.conf" <<'WP'
+    if [ "$DE" = "lxqt" ]; then
+        mkdir -p "/home/$UNAME/.config/lxqt" "/home/$UNAME/.config/gtk-3.0"
+        cat > "/home/$UNAME/.config/lxqt/lxqt.conf" <<'LXQTC'
+[General]
+__userfile__=true
+icon_theme=Papirus-Dark
+LXQTC
+        cat > "/home/$UNAME/.config/lxqt/session.conf" <<'LXQTS'
+[General]
+__userfile__=true
+compositor=labwc
+window_manager=openbox
+LXQTS
+        cat > "/home/$UNAME/.config/gtk-3.0/settings.ini" <<'GTKS'
+[Settings]
+gtk-icon-theme-name=Papirus-Dark
+GTKS
+        if [ -f /usr/share/lxqt/wallpapers/origami-dark.png ]; then
+            mkdir -p "/home/$UNAME/.config/pcmanfm-qt/lxqt"
+            cat > "/home/$UNAME/.config/pcmanfm-qt/lxqt/settings.conf" <<'WP'
 [Desktop]
 BgColor=#000000
 Wallpaper=/usr/share/lxqt/wallpapers/origami-dark.png
 WallpaperMode=zoom
 WP
+        fi
     fi
     mkdir -p "/home/$UNAME/.config/mpv"
     cat > "/home/$UNAME/.config/mpv/mpv.conf" <<'MPV'
