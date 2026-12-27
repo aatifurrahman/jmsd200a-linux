@@ -9,8 +9,10 @@ Every trap encountered during bring-up and how it is permanently handled in this
    - Upstream commit `163f9cc10` (`amlogic,sc2-tohdmitx`): SC2 has no single enable at bit 31 — BCLK is **bit 28** and data is **bit 29**.
 3. **Missing `#!/bin/sh` shebang causes `ENOEXEC`:**
    - Both `systemd` (`203/EXEC`) and `systemd-udevd` reject shebang-less shell scripts. Fixed on `rootfs/jmsd200a-audio.sh` and paired with `jmsd200a-audio.service` (`Before=display-manager.service`) so PipeWire sees `output:hdmi-stereo` on login.
-4. **UASP SATA-to-USB3 HDDs require `uas.ko` in initramfs:**
-   - `uas.ko` is a zero-dependency module (not built-in) in `7.3.9-jmsc200a-b3`. `01_build_artifacts.py` includes it alongside the 4 USB PHY/controller modules so UASP enclosures (`0bc2:2312` Seagate Expansion) boot cleanly at `5000M`.
+4. **USB 3.0 HDDs — `uas.ko` & Seagate `0bc2:2312` BOT quirk:**
+   - `uas.ko` is a zero-dependency module (not built-in) in `7.3.9-jmsc200a-b3`. `01_build_artifacts.py` includes it alongside the 4 USB PHY/controller modules so UASP enclosures work at `5000M`.
+   - **Cold-spin-up UAS hang (`0bc2:2312` Seagate Expansion):** On cold boot, `0bc2:2312` can hang silently right after `scsi 0:0:0:0: Direct-Access Seagate Expansion` with `sda` never attaching (`initrd-usb` hits `usb-fallback` at `31.88s`). Android avoids this by using `usb-storage` (BOT), recovering cleanly after disconnect/reset in `5.2s`.
+   - **Fix (no kernel rebuild needed):** Pass `--extra-args "usb-storage.quirks=0bc2:2312:u"` to `scripts/04_boot_usb_oneshot.py` to force `usb-storage` (BOT) at `5000M`.
    - Bus-powered 2.5" HDDs draw ~0.5–0.9A peak on spin-up; use a powered USB 3.0 hub if a drive clicks or disconnects under load.
 5. **Android `super` LP metadata slot 1 (`vendor_b`):**
    - Active `vendor_b` resides in LP metadata slot **1** on `JMSD200A` (slot 0 only lists `vendor_a`). `rootfs/jmsd200a-vendorfw.py` scans slots `1, 0, 2` read-only.
@@ -32,4 +34,10 @@ Every trap encountered during bring-up and how it is permanently handled in this
     - Never flash active `boot_b`, wipe `/cache/rescue_b.img`, or run upstream's eMMC `install.sh` on a dual-boot box.
 13. **Minor benign log lines:**
     - `aml-vdec-drv: error, Invalid modification_of_pic_nums_idc command` and `h264 decoder is already destroyed or not created!` appear harmlessly during H.264 playback/teardown on `beta3`.
+    - `usb usb2-port1: config error` (during HDD spin-up/reset), `panfrost ... error -ENODEV: _opp_set_regulators: no regulator (mali) found`, and `hdmi-audio-codec ... ASoC error (-22)` can appear harmlessly during boot.
     - Upstream `main-rootfs.tar.gz` leaves `JMSC200A`-targeted `90-jmsc200a-led.rules`, `91-jmsc200a-audio.rules`, `jmsc200a-vendorfw.service`, and `jmsc200a-button.service` — harmless no-ops alongside `jmsd200a-*` overrides.
+14. **LXQt Wayland (`labwc`) first-run & revert:**
+    - Switching LightDM `user-session=lxqt-wayland` in `/etc/lightdm/lightdm.conf.d/50-jmsd.conf` launches `labwc` (`Type=wayland`, `Xwayland :0`). On first login it runs `labwc -C /usr/share/lxqt/wayland/firstrun -S lxqt-config-session` to choose session defaults.
+    - Revert to Xorg at any time: set `user-session=lxqt` and run `sudo systemctl restart lightdm`.
+15. **`vainfo` over non-interactive SSH:**
+    - `/etc/environment.d/50-jmsc200a-vaapi.conf` sets `LIBVA_DRIVER_NAME=v4l2_request` for desktop/user sessions. Over plain SSH, pass `LIBVA_DRIVER_NAME=v4l2_request vainfo --display drm --device /dev/dri/renderD128`.
