@@ -36,8 +36,10 @@ Every trap encountered during bring-up and how it is permanently handled in this
     - `aml-vdec-drv: error, Invalid modification_of_pic_nums_idc command` and `h264 decoder is already destroyed or not created!` appear harmlessly during H.264 playback/teardown on `beta3`.
     - `usb usb2-port1: config error` (during HDD spin-up/reset), `panfrost ... error -ENODEV: _opp_set_regulators: no regulator (mali) found`, and `hdmi-audio-codec ... ASoC error (-22)` can appear harmlessly during boot.
     - Upstream `main-rootfs.tar.gz` leaves `JMSC200A`-targeted `90-jmsc200a-led.rules`, `91-jmsc200a-audio.rules`, `jmsc200a-vendorfw.service`, and `jmsc200a-button.service` — harmless no-ops alongside `jmsd200a-*` overrides.
-14. **LXQt Wayland (`labwc`) first-run & revert:**
-    - Switching LightDM `user-session=lxqt-wayland` in `/etc/lightdm/lightdm.conf.d/50-jmsd.conf` launches `labwc` (`Type=wayland`, `Xwayland :0`). On first login it runs `labwc -C /usr/share/lxqt/wayland/firstrun -S lxqt-config-session` to choose session defaults.
+14. **LXQt Wayland (`labwc`) first-run loop & revert:**
+    - Switching LightDM `user-session=lxqt-wayland` in `/etc/lightdm/lightdm.conf.d/50-jmsd.conf` launches `labwc` (`Type=wayland`, `Xwayland :0`).
+    - **First-run loop:** If `~/.config/lxqt/session.conf` lacks `compositor=labwc`, `startlxqtwayland` launches `labwc -C /usr/share/lxqt/wayland/firstrun -S lxqt-config-session` — closing that window exits the session and autologin loops right back into it.
+    - **Fix:** Add `compositor=labwc` under `[General]` in `~/.config/lxqt/session.conf`, then `sudo systemctl restart lightdm` (creates `~/.config/labwc/` and launches `lxqt-session`, `lxqt-panel`, `pcmanfm-qt`, and `swaybg`).
     - Revert to Xorg at any time: set `user-session=lxqt` and run `sudo systemctl restart lightdm`.
 15. **`vainfo` over non-interactive SSH:**
     - `/etc/environment.d/50-jmsc200a-vaapi.conf` sets `LIBVA_DRIVER_NAME=v4l2_request` for desktop/user sessions. Over plain SSH, pass `LIBVA_DRIVER_NAME=v4l2_request vainfo --display drm --device /dev/dri/renderD128`.
