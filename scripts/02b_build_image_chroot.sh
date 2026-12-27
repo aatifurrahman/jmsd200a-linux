@@ -333,6 +333,7 @@ if [ "$DE" != "none" ]; then
         xserver-xorg-core xserver-xorg-input-libinput
         libgl1-mesa-dri mesa-utils dbus-x11
         network-manager-gnome blueman pavucontrol pulseaudio-utils
+        rtkit earlyoom udisks2 gvfs
         fonts-dejavu fonts-noto-color-emoji
         pipewire pipewire-pulse pipewire-alsa wireplumber libspa-0.2-bluetooth dbus-user-session
         gstreamer1.0-tools gstreamer1.0-plugins-base gstreamer1.0-plugins-base-apps \
@@ -340,7 +341,7 @@ if [ "$DE" != "none" ]; then
         mpv vainfo
     )
     if [ "$DE" = "lxqt" ]; then
-        PKGS+=(openbox lxqt-core lxqt-panel pcmanfm-qt qterminal featherpad papirus-icon-theme qt6-svg-plugins wlr-randr)
+        PKGS+=(openbox lxqt-core lxqt-panel pcmanfm-qt qterminal featherpad papirus-icon-theme qt6-svg-plugins wlr-randr wdisplays)
     else
         PKGS+=(xfce4 xfce4-terminal thunar-volman)
     fi
@@ -383,6 +384,19 @@ ALGO=zstd
 PERCENT=50
 PRIORITY=100
 ZRAM
+cat > /etc/sysctl.d/99-zram.conf <<'SYSCTL'
+vm.swappiness=100
+vm.page-cluster=0
+SYSCTL
+mkdir -p /etc/systemd/journald.conf.d
+cat > /etc/systemd/journald.conf.d/50-jmsd-size.conf <<'JRNL'
+[Journal]
+SystemMaxUse=50M
+JRNL
+cat > /etc/default/earlyoom <<'EOOM'
+EARLYOOM_ARGS="-r 60 -m 10 -s 10 --avoid '(^|/)(init|systemd|sshd|labwc|Xwayland|lightdm|pipewire|wireplumber)$'"
+EOOM
+systemctl enable earlyoom 2>/dev/null || true
 if [ "$DE" != "none" ]; then
     mkdir -p /etc/lightdm/lightdm.conf.d
     {
