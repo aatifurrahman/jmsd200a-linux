@@ -97,7 +97,7 @@ def main() -> None:
             dst = "LICENSE.txt" if top == "LICENSE" else top
             entries.append((p, dst))
 
-    for d in ("box", "dts", "patches", "rootfs", "scripts", "tools", "docs"):
+    for d in ("box", "build", "dts", "patches", "rootfs", "scripts", "tools", "docs"):
         entries.extend(collect_dir(repo, d))
 
     # Add prebuilt binaries (verified against prebuilt/SHA256SUMS)
