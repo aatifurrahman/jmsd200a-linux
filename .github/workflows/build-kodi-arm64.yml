@@ -1,0 +1,65 @@
+name: Build Kodi 22 & FFmpeg (native arm64)
+
+on:
+  workflow_dispatch:
+    inputs:
+      build_kodi:
+        description: "Build Kodi 22 (GBM + v4l2-request + libCEC)"
+        type: boolean
+        default: true
+
+jobs:
+  build-media-arm64:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 240
+    permissions:
+      contents: read
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Check host architecture and disk
+        run: |
+          uname -a
+          nproc
+          free -h
+          df -h / /var/tmp
+
+      - name: Install host prerequisites
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends \
+            debootstrap debian-archive-keyring curl file binutils dpkg-dev xz-utils
+          if ! command -v aarch64-linux-gnu-readelf >/dev/null 2>&1; then
+            sudo ln -sf "$(command -v readelf)" /usr/local/bin/aarch64-linux-gnu-readelf
+          fi
+
+      - name: Build jmsc200a-ffmpeg-v4l2request (arm64)
+        run: |
+          mkdir -p out/debs
+          sudo JOBS="$(nproc)" bash build/build-ffmpeg-v4l2request.sh /var/tmp/jmsd-arm64-chroot out/debs
+
+      - name: Build jmsc200a-kodi 22 (arm64)
+        if: ${{ inputs.build_kodi }}
+        run: |
+          sudo JOBS="$(nproc)" bash build/build-kodi.sh /var/tmp/jmsd-arm64-chroot out/debs
+
+      - name: Generate SHA256SUMS
+        if: always()
+        run: |
+          ls -lh out/debs/ || true
+          if compgen -G "out/debs/*.deb" > /dev/null; then
+            (cd out/debs && sha256sum *.deb > SHA256SUMS && cat SHA256SUMS)
+          fi
+
+      - name: Upload built .deb packages
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: jmsd200a-media-debs-arm64
+          path: |
+            out/debs/*.deb
+            out/debs/SHA256SUMS
+          if-no-files-found: warn
+          retention-days: 30

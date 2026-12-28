@@ -3,6 +3,8 @@
 # Ensure arm64 binaries run via qemu-user (supports both Ubuntu 26.04's
 # /usr/bin/qemu-aarch64 and Debian/Fedora's /usr/bin/qemu-aarch64-static).
 set -euo pipefail
+# No QEMU emulation needed on native arm64 hosts (e.g. ubuntu-24.04-arm CI).
+[ "$(uname -m)" = "aarch64" ] && exit 0
 BM=/proc/sys/fs/binfmt_misc
 [ -f "$BM/register" ] || mount -t binfmt_misc binfmt_misc "$BM"
 if ! grep -q '^flags:.*F' "$BM/qemu-aarch64" 2>/dev/null; then
