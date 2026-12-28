@@ -101,7 +101,11 @@ grep -iE 'drm ?prime|v4l2|ffmpeg|gbm|gles' "$CH$B/configure.log" | grep -iv 'per
 [ $ONLY_CONF = 1 ] && { log "configure-only: stopping here"; exit 0; }
 
 J=${JOBS:-$(nproc)}		# JOBS=N limits parallel compiles (shared build machine)
-log "build ($J jobs; hours under qemu-user)"
+if [ "$(uname -m)" = "aarch64" ]; then
+	log "build ($J jobs; native arm64)"
+else
+	log "build ($J jobs; hours under qemu-user)"
+fi
 ac_run "$CH" sh -ec "cmake --build $B/build -j$J > $B/build.log 2>&1 || { tail -40 $B/build.log; exit 1; }"
 fi
 ac_run "$CH" sh -ec "rm -rf $B/root; DESTDIR=$B/root cmake --install $B/build >/dev/null"

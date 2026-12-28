@@ -7,6 +7,10 @@ on:
         description: "Build Kodi 22 (GBM + v4l2-request + libCEC)"
         type: boolean
         default: true
+      rebuild_ffmpeg:
+        description: "Force rebuild FFmpeg even if cached"
+        type: boolean
+        default: false
 
 jobs:
   build-media-arm64:
@@ -35,31 +39,50 @@ jobs:
             sudo ln -sf "$(command -v readelf)" /usr/local/bin/aarch64-linux-gnu-readelf
           fi
 
+      - name: Restore cached FFmpeg .deb
+        id: ffmpeg-cache
+        if: ${{ !inputs.rebuild_ffmpeg }}
+        uses: actions/cache@v4
+        with:
+          path: out/debs/jmsc200a-ffmpeg-v4l2request_*_arm64.deb
+          key: ffmpeg-v4l2req-arm64-${{ hashFiles('build/build-ffmpeg-v4l2request.sh', 'build/lib-arm64-chroot.sh') }}
+
       - name: Build jmsc200a-ffmpeg-v4l2request (arm64)
+        if: ${{ inputs.rebuild_ffmpeg || steps.ffmpeg-cache.outputs.cache-hit != 'true' }}
         run: |
           mkdir -p out/debs
           sudo JOBS="$(nproc)" bash build/build-ffmpeg-v4l2request.sh /var/tmp/jmsd-arm64-chroot out/debs
+
+      - name: Upload FFmpeg .deb immediately
+        uses: actions/upload-artifact@v4
+        with:
+          name: jmsc200a-ffmpeg-v4l2request-arm64
+          path: out/debs/jmsc200a-ffmpeg-v4l2request_*_arm64.deb
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Seed build chroot with cached FFmpeg (when skipped rebuild)
+        if: ${{ inputs.build_kodi && !inputs.rebuild_ffmpeg && steps.ffmpeg-cache.outputs.cache-hit == 'true' }}
+        run: |
+          sudo bash -c 'set -euo pipefail; source build/lib-arm64-chroot.sh; ac_ensure /var/tmp/jmsd-arm64-chroot; cp out/debs/jmsc200a-ffmpeg-v4l2request_*_arm64.deb /var/tmp/jmsd-arm64-chroot/tmp/; ac_run /var/tmp/jmsd-arm64-chroot sh -c "dpkg -i /tmp/jmsc200a-ffmpeg-v4l2request_*_arm64.deb || apt-get install -y -f; rm -f /tmp/jmsc200a-ffmpeg-v4l2request_*_arm64.deb"; ac_umount /var/tmp/jmsd-arm64-chroot'
 
       - name: Build jmsc200a-kodi 22 (arm64)
         if: ${{ inputs.build_kodi }}
         run: |
           sudo JOBS="$(nproc)" bash build/build-kodi.sh /var/tmp/jmsd-arm64-chroot out/debs
 
-      - name: Generate SHA256SUMS
-        if: always()
+      - name: Generate SHA256SUMS and upload Kodi .deb
+        if: ${{ inputs.build_kodi }}
         run: |
-          ls -lh out/debs/ || true
-          if compgen -G "out/debs/*.deb" > /dev/null; then
-            (cd out/debs && sha256sum *.deb > SHA256SUMS && cat SHA256SUMS)
-          fi
+          (cd out/debs && sha256sum *.deb > SHA256SUMS && cat SHA256SUMS)
 
-      - name: Upload built .deb packages
-        if: always()
+      - name: Upload Kodi .deb artifact
+        if: ${{ inputs.build_kodi }}
         uses: actions/upload-artifact@v4
         with:
-          name: jmsd200a-media-debs-arm64
+          name: jmsc200a-kodi-arm64
           path: |
-            out/debs/*.deb
+            out/debs/jmsc200a-kodi_*_arm64.deb
             out/debs/SHA256SUMS
-          if-no-files-found: warn
+          if-no-files-found: error
           retention-days: 30
