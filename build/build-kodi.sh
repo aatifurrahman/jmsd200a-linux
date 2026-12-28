@@ -61,8 +61,8 @@ export SOURCE_DATE_EPOCH
 # CrossGUID: Debian's package is not accepted by Kodi 22's FindCrossGUID, so
 # the internal copy (also pinned in tools/depends) is built. Same for SWIG
 # (Python add-on bindings need >= 4.5.0, Debian 13 has 4.3.0).
-DEPS="build-essential cmake ninja-build pkgconf autoconf automake libtool gawk gettext gperf
- curl unzip zip swig default-jre-headless python3-dev python3-setuptools nasm
+DEPS="build-essential cmake meson ninja-build pkgconf autoconf automake libtool gawk gettext gperf
+ curl unzip zip patch xz-utils bzip2 swig default-jre-headless python3-dev python3-setuptools nasm
  libasound2-dev libass-dev libavahi-client-dev libbluetooth-dev libbluray-dev libcap-dev
  libcdio-dev libp8-platform-dev libcurl4-gnutls-dev libdav1d-dev libdbus-1-dev
  libdisplay-info-dev libdrm-dev libegl-dev libgles-dev libflatbuffers-dev flatbuffers-compiler
