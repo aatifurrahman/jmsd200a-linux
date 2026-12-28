@@ -13,6 +13,16 @@ firmware/
 __pycache__/
 *.pyc
 
+# Kernel out-of-tree module build artifacts (build/cec/)
+*.o
+*.ko
+*.mod
+*.mod.c
+.*.cmd
+.module-common.o
+Module.symvers
+modules.order
+
 # Keep prebuilt binary imports local (only README.md + SHA256SUMS tracked)
 prebuilt/*
 !prebuilt/README.md
