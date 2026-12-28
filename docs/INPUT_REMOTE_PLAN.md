@@ -23,14 +23,18 @@ sudo systemctl enable --now jmsd200a-webremote.service
 
 *(For **Kodi 22** specifically, **Kore** or **Yatse** on Android connects straight to Kodi's built-in HTTP/WebSocket remote with zero extra STB packages.)*
 
-### B. On-Screen Keyboard (OSK)
+### B. On-Screen Keyboard (OSK) & Virtual Mouse
 - **LXQt Wayland (`labwc`):** **`wvkbd`** (`wvkbd-mobintl`, tiny ~`150 KB` wlroots virtual keyboard, zero GTK/Qt deps):
   ```bash
   sudo apt update && sudo apt install -y wvkbd
-  # Toggle on demand from panel shortcut / keybind:
-  pkill -x wvkbd-mobintl || wvkbd-mobintl -L 260 &
+  # Check if your build supports --auto: wvkbd-mobintl --help
+  wvkbd-mobintl --hidden -L 260 &
+  # Signal controls: SIGUSR1=hide, SIGUSR2=show, SIGRTMIN=toggle
+  pkill -RTMIN wvkbd-mobintl   # bind to a remote key or panel launcher
   ```
+  *Note:* `--auto` only responds to clients reporting text focus to the compositor (misses some Xwayland/Qt/Chromium inputs), so keep the `SIGRTMIN` toggle.
 - **Xorg fallback:** `matchbox-keyboard` (tiny) or `onboard`.
+- **Virtual mouse (only if BLE mouse node doesn't emit pointer moves):** `wlrctl pointer move 20 0` / `wlrctl pointer click left` in `labwc` keybinds, or `evsieve` (GPL, `/dev/uinput`) with a toggle so arrows stay usable — though `jmsd200a-webremote.py` already gives a full phone touchpad.
 
 ---
 
@@ -38,11 +42,13 @@ sudo systemctl enable --now jmsd200a-webremote.service
 
 ### A. IR Receiver (`GPIOD_5`, `meson-ir`, `rc0`)
 Stock Android `/vendor/etc/remote.cfg` uses `work_mode = 0x1` (NEC hardware decode) with **three** NEC key tables:
-| File | Android `custom_code` | Linux NEC addr (note LSB order) | Example Keys |
+| File | Android `custom_code` | Linux `rc-core` NEC Scancode | Example Keys |
 | --- | --- | --- | --- |
-| `/vendor/etc/remote.tab1` | `0xfb04` | `0x04` | `0x44`→Up, `0x1D`→Down, `0x1C`→Left, `0x48`→Right, `0x5C`→Enter, `0x1A`→Power, `0x0e`→Mute |
-| `/vendor/etc/remote.tab2` | `0xfe01` | `0x01` | `0x19`→Up, `0x1a`→Down, `0x1b`→Left, `0x1c`→Right, `0x1d`→OK, `0x43`→Back, `0x11`→Home, `0x15`→Menu, `0x0e`/`0x0f`→Vol±, `0x10`→Power, `0x58`→Play/Pause |
-| `/vendor/etc/remote.tab3` | `0xbd02` | `0x02` | `0xca`→Up, `0xd2`→Down, `0x99`→Left, `0xc1`→Right, `0xce`→OK, `0x45`→Power, `0x80`→Mute |
+| `/vendor/etc/remote.tab1` | `0xfb04` | **NEC** `0x04CC` (`0x04^0xfb=0xff`) | `0x0444`→Up, `0x041d`→Down, `0x041c`→Left, `0x0448`→Right, `0x045c`→Enter, `0x041a`→Power, `0x040e`→Mute |
+| `/vendor/etc/remote.tab2` | `0xfe01` | **NEC** `0x01CC` (`0x01^0xfe=0xff`) | `0x0119`→Up, `0x011a`→Down, `0x011b`→Left, `0x011c`→Right, `0x011d`→OK, `0x0143`→Back, `0x0111`→Home, `0x0115`→Menu |
+| `/vendor/etc/remote.tab3` | `0xbd02` | **NEC extended** `0x02bdCC` (`0x02^0xbd!=0xff`) | `0x02bdca`→Up, `0x02bdd2`→Down, `0x02bd99`→Left, `0x02bdc1`→Right, `0x02bdce`→OK, `0x02bd45`→Power, `0x02bd80`→Mute |
+
+Starter keymap generated directly from those stock tables: **`rootfs/input/jmsd200a.toml`** (verify live with `sudo ir-keytable -s rc0 -t`, load with `sudo ir-keytable -s rc0 -c -w /etc/rc_keymaps/jmsd200a.toml`, persist via `meson-ir * jmsd200a.toml` in `/etc/rc_maps.cfg`). Note: don't reuse in-tree `0x02bd..` maps (they belong to unrelated remotes).
 
 Note:
 - `beta3` kernel has `CONFIG_LIRC` unset (`/dev/lirc0` absent), so stick with `ir-keytable` (`rc0`, `[nec]` protocol).
@@ -60,10 +66,15 @@ START_RADIO:SNTK / STOP_RADIO:SNTK
 CMD_REPORTID:0x01
 Companion service: com.jio.remote.btserver (HidHostService)
 ```
-**Why it glitched on Linux desktop earlier:**
-- `Vendor_1d5a_Product_c081.kl` maps non-desktop Android keycodes (`KEY_OK=353`, `KEY_BACK=158`, `KEY_HOMEPAGE=172`, `KEY_F2=60`→`HOME`, `KEY_HOME=102`→`MENU`, `KEY_F5=63`→`ASSIST`, `KEY_APPSELECT=580`).
-- `labwc` / LXQt don't treat `KEY_OK`/`KEY_BACK`/`KEY_HOMEPAGE` as `Return`/`Escape`/`Super` cleanly without a `hwdb` remap or `keyd` / `interception-tools` mapping.
-- `CONFIG_UHID=m`, `CONFIG_BT_HIDP=m`, and `CONFIG_HID_GENERIC=y` are already enabled in `7.3.9-jmsc200a-b3`.
+**Key research findings (mainline Linux / BlueZ 5.8x):**
+- `1d5a:c081` is a generic **G20-family** BLE HOGP ID (typically exposes separate keyboard & mouse input nodes). No `1d5a` quirk exists in mainline `hid-ids.h`/`hid-quirks.c` or `60-keyboard.hwdb` — **start with `hid-generic`; do NOT write a custom `HID_QUIRK_*`**.
+- **Voice mic:** Do not expect a PipeWire microphone (`0x01`/`0x03` vendor hidraw reports, unknown codec).
+- **BlueZ `input.conf`:** Do **not** set `ClassicBondedOnly=false` (classic HID only, lowers security). `UserspaceHID=true` is already default for BLE HOGP; **`UserspaceHID=persist`** is worth testing so the input node survives sleep.
+- **Glitched repeats:** Most likely a lost/delayed key release over a link drop — confirm with `sudo btmon -w remote.snoop` + `sudo evtest` before tweaking BlueZ `[LE]` intervals. To soften repeats on `labwc`, add to `~/.config/labwc/rc.xml`:
+  ```xml
+  <keyboard><repeatRate>20</repeatRate><repeatDelay>600</repeatDelay></keyboard>
+  ```
+- **Kernel already verified:** `CONFIG_UHID=m`, `CONFIG_BT_HIDP=m`, `CONFIG_HID_GENERIC=y`, `CONFIG_INPUT_UINPUT=m` (`btusb` is irrelevant since BT uses UART H5).
 
 ---
 

@@ -1,0 +1,76 @@
+# SPDX-License-Identifier: GPL-2.0-only
+# JMSD200A IR keymap derived from stock Android /vendor/etc/remote.tab{1,2,3}
+#   remote.tab2: custom_code = 0xfe01 -> standard NEC (addr 0x01, ~addr 0xfe) -> 0x01CC
+#   remote.tab1: custom_code = 0xfb04 -> standard NEC (addr 0x04, ~addr 0xfb) -> 0x04CC
+#   remote.tab3: custom_code = 0xbd02 -> NEC extended (0x02 ^ 0xbd != 0xff)  -> 0x02bdCC
+#
+# Install on Linux:
+#   sudo install -D -m 644 jmsd200a.toml /etc/rc_keymaps/jmsd200a.toml
+#   echo 'meson-ir * jmsd200a.toml' | sudo tee -a /etc/rc_maps.cfg
+#   sudo ir-keytable -s rc0 -c -w /etc/rc_keymaps/jmsd200a.toml
+# Verify scancodes with a physical NEC remote: sudo ir-keytable -s rc0 -t
+
+[[protocols]]
+name = "jmsd200a"
+protocol = "nec"
+
+[protocols.scancodes]
+# --- remote.tab2 (custom_code = 0xfe01, standard NEC) ---
+0x0101 = "KEY_1"
+0x0102 = "KEY_2"
+0x0103 = "KEY_3"
+0x0104 = "KEY_4"
+0x0105 = "KEY_5"
+0x0106 = "KEY_6"
+0x0107 = "KEY_7"
+0x0108 = "KEY_8"
+0x0109 = "KEY_9"
+0x010a = "KEY_0"
+0x010c = "KEY_CHANNELUP"
+0x010d = "KEY_CHANNELDOWN"
+0x010e = "KEY_VOLUMEUP"
+0x010f = "KEY_VOLUMEDOWN"
+0x0110 = "KEY_POWER"
+0x0111 = "KEY_HOME"
+0x0115 = "KEY_MENU"
+0x0117 = "KEY_MUTE"
+0x0119 = "KEY_UP"
+0x011a = "KEY_DOWN"
+0x011b = "KEY_LEFT"
+0x011c = "KEY_RIGHT"
+0x011d = "KEY_ENTER"
+0x011e = "KEY_REWIND"
+0x0142 = "KEY_PREVIOUSSONG"
+0x0143 = "KEY_BACK"
+0x0144 = "KEY_NEXTSONG"
+0x014b = "KEY_FASTFORWARD"
+0x014c = "KEY_GREEN"
+0x014e = "KEY_YELLOW"
+0x0154 = "KEY_RED"
+0x0155 = "KEY_BLUE"
+0x0158 = "KEY_PLAYPAUSE"
+0x0159 = "KEY_INFO"
+0x015a = "KEY_STOP"
+
+# --- remote.tab1 (custom_code = 0xfb04, standard NEC) ---
+0x040e = "KEY_MUTE"
+0x0416 = "KEY_HOME"
+0x041a = "KEY_POWER"
+0x041c = "KEY_LEFT"
+0x041d = "KEY_DOWN"
+0x0444 = "KEY_UP"
+0x0448 = "KEY_RIGHT"
+0x0449 = "KEY_BACKSPACE"
+0x0453 = "KEY_COMPOSE"
+0x045c = "KEY_ENTER"
+
+# --- remote.tab3 (custom_code = 0xbd02, NEC extended) ---
+0x02bd45 = "KEY_POWER"
+0x02bd80 = "KEY_MUTE"
+0x02bd95 = "KEY_HOME"
+0x02bd99 = "KEY_LEFT"
+0x02bdc1 = "KEY_RIGHT"
+0x02bdca = "KEY_UP"
+0x02bdce = "KEY_ENTER"
+0x02bdd2 = "KEY_DOWN"
+0x02bdd6 = "KEY_COMPOSE"
