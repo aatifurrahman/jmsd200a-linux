@@ -17,7 +17,7 @@
 | **VPU / VDEC** | `fe320000.video-codec` (`aml-vdec-drv`, `/dev/video1`, `/dev/media0`, `512 MiB` CMA) — H.264, HEVC/HEVC10, VP9/VP9-2, AV1, MPEG-2 |
 | **Display** | `hdmi-tx@300000` (`amlogic,meson-sc2-dw-hdmi`, SPI `204`), `GPIOH_0`/`GPIOH_1` DDC, `GPIOH_2` HPD, `1920x1080@60` tested |
 | **HDMI Audio** | `amlogic,axg-sound-card` (`JMSD200A`), `frddr_a/b/c` → `tdmif_b` → `tdmout_b` → `tohdmitx` (**SC2 fix: BCLK bit 28, data bit 29**, not bit 31) |
-| **HDMI-CEC** | Stock `aocec@fe044000` (see Section 7 — **not enabled yet in Linux**) |
+| **HDMI-CEC** | **Working** — `/dev/cec0` (`fe044000.cec`, `ao-cec-g12a-sc2`, offset `+0x38`, `GPIOH_3` func 5 `cec_b`, SPI `180`, `pclk=166.67 MHz`, `core=32768 Hz`, `rise_del=8`). Physical address `2.0.0.0`, `36 ms` RTT, `cec-compliance -d0`: `1/1 OK` |
 | **Ethernet (`end0`)** | `fdc00000.ethernet` (`meson8b-dwmac`), internal EPHY (`rmii`, `10/100 Mbps`) |
 | **Wi-Fi / BT Combo** | **Realtek `RTL8822CS`** — Wi-Fi on SDIO (`mmc2`, `4-bit`, `SDR104`, `rtw88_8822cs`, `wifi32k` on `pwm_ef` @ `32768 Hz`, reset `GPIOX_6` active-low); BT 5.1 on `uart_e` (H5, RTS/CTS, `realtek,rtl8822cs-bt`, enable `GPIOX_17`, host-wake `GPIOX_19`) |
 | **USB** | `dwc3-meson-g12a` @ `fe03a000`, `xhci-hcd` @ `fde00000`: 2× USB 2.0 host ports (`480M`), 1× USB 3.0 SuperSpeed host port (`5000M`). `usb2_phy1` supports `dwc2` gadget mode (default `dr_mode = "host"`). |
@@ -187,17 +187,14 @@ Offsets and sizes verbatim from `DMESG-ML` on `JMSD200A` (in KiB; `ro` = read-on
 
 ## 7. Open Research Targets (For External Agent)
 
-### A. HDMI-CEC (`aocec@fe044000`) — Highest Priority Remaining Hardware Feature
-**Ground-truth from stock Android `vendor_boot_b.img` DTB:**
-- `reg = <0x00 0xfe044000 0x00 0x2ff>` (`ao`), `<0x00 0xfe010000 0x00 0xfff>` (`periphs`), `<0x00 0xfe000000 0x00 0xfff>` (`clock`)
-- `interrupts = <GIC_SPI 180 IRQ_TYPE_EDGE_RISING>` (`hdmi_aocecb`), `<GIC_SPI 179 IRQ_TYPE_EDGE_RISING>` (`hdmi_aocec`)
-- `pinctrl` (`ee_cecb`): **`GPIOH_3`**, function `cec_b` (`AML_PINMUX(AMLOGIC_GPIO_H, 3, 5)`)
-- `clocks`: `cecb_32k_clkout` (`CLKID_CECB_32K_CLKOUT = 21`, currently **OFF at `24 MHz`** in `clk_summary`) + bus gate `s4_cec` (`CLKID_CEC = 175`, currently **ON at `166.67 MHz`**)
-- `resets`: `RESET_CEC = 89` (`amlogic,meson-s4-reset.h`)
-- **Known blockers in `drivers/media/cec/platform/meson/ao-cec-g12a.c`:**
-  1. SC2/S4 moved `CECB_CLK_CNTL_REG0/1` out of `aocec + 0x00/0x04` into `clkc_periphs` (`CLKCTRL_CECB_CTRL0/1` @ `0xfe000090`/`0xfe000094`). `ao-cec-g12a.c` must accept an external clock phandle instead of writing `aocec + 0x00/0x04`.
-  2. Probe writes `CECB_GEN_CNTL_REG = CECB_GEN_CNTL_RESET` with `SYS_CLK_EN=0` & `CLK_ENABLE=0` and registers the adapter before enabling the controller clock — stalls AO/APB4 bus when `.adap_log_addr()` runs (see LKML patch *"media: cec: meson: ao-cec: enable the controller clock at probe"*).
-- **Research question:** Confirm exact SC2 `CECB_GEN_CNTL_REG` / `CECB_RW_REG` / `CECB_INTR_*` / `CECB_CTRL*` register offsets inside `0xfe044000`, verify whether upstream `linux-media` / Amlogic `s4`/`t7` patches already exist, and check how upstream `beta4` plans to implement it.
+### A. HDMI-CEC (`aocec@fe044000`) — SOLVED & LIVE-VERIFIED
+- **Patches:** `patches/kernel/0003-media-cec-meson-ao-cec-g12a-add-SC2-S905X4-CEC-B.patch` and `0004-arm64-dts-amlogic-jmsd200a-enable-HDMI-CEC.patch`.
+- **Verified live against Redmi TV (`0.0.0.0`):**
+  - SC2 CEC-B register offset is **`+0x38`** (`GEN_CNTL=0x40`, `RW=0x44`, `INTR_MASKN=0x48`, `INTR_CLR=0x4c`, `INTR_STAT=0x50`).
+  - `CLKCTRL_CECB_CTRL0/1` (`0xd02db2dc` / `0x0000a007` in Android `dump_reg`) matched `s4_32k_div_table` verbatim; DT `assigned-clocks` sets `32768 Hz` without modifying `s4-peripherals.c` (which lacks `CLK_SET_RATE_PARENT` on `s4_cecb_32k_sel`).
+  - `ao-cec-g12a-sc2` pulses reset, enables `SYS_CLK_EN | CLK_ENABLE` (`0x0000710a`), sets `CECB_CTRL2_RISE_DEL_MAX=8`, and initializes IRQ/adapter **after** clocks are active.
+  - Result: `/dev/cec0`, IRQ `35` (`GICv2 212 Edge`), `Physical Address: 2.0.0.0`, `IMAGE_VIEW_ON`, `REPORT_POWER_STATUS` (`36 ms` RTT), Mi TV lists `'JMSD200A Linux'` on HDMI-2, `cec-compliance -d0`: `1/1 OK, 0 failed, 0 warnings`.
+- **Remaining minor follow-up:** Enable `CONFIG_MEDIA_CEC_RC=y` in a full kernel rebuild for kernel `/dev/input` TV remote keys.
 
 ### B. Other Open Items
 - **Mainline `torvalds/linux` rebase:** Track patch groups in `docs/MAINLINE_KERNEL_ROADMAP.md` (SC2 `tohdmitx`, `sc2-cpufreq` + DSU, `s4-pll` GP0, `a4` pinctrl, `aml-vdec-drv` + OP-TEE, `meson-drm`, USB3 PHY, `rtw88_8822cs`).

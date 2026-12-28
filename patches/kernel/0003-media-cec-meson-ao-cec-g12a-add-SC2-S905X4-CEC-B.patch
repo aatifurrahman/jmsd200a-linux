@@ -1,0 +1,224 @@
+Subject: [PATCH] media: cec: meson: ao-cec-g12a: add SC2 (S905X4) CEC-B support
+
+Add compatible "amlogic,meson-sc2-ao-cec" for Amlogic SC2 (S905X4):
+- Register offset +0x38 (GEN_CNTL 0x40, RW 0x44, INTR_* 0x48..0x50)
+- External clocks ("core" = CLKID_CECB_32K_CLKOUT, "pclk" = CLKID_CEC)
+- Pulse reset and enable SYS_CLK_EN + CLK_ENABLE before IRQ/registration
+- Set CECB_CTRL2_RISE_DEL_MAX = 8 (matches live vendor SC2 register dump)
+
+Live-verified on Jio JMSD200A (7.3.9-jmsc200a-b3) against Redmi TV:
+physical address 2.0.0.0, 36 ms RTT, 0 failed / 0 warnings in cec-compliance.
+
+Signed-off-by: jmsd200a-linux contributors
+---
+--- a/drivers/media/cec/platform/meson/ao-cec-g12a.c
++++ b/drivers/media/cec/platform/meson/ao-cec-g12a.c
+@@ -171,6 +171,12 @@
+ struct meson_ao_cec_g12a_data {
+ 	/* Setup the internal CECB_CTRL2 register */
+ 	bool				ctrl2_setup;
++	/* Offset from DT reg base to CECB_CLK_CNTL_REG0 equivalent */
++	unsigned int			reg_off;
++	/* Core 32 kHz & bus pclk come from external peripheral clock controller */
++	bool				ext_clk;
++	/* Value for CECB_CTRL2_RISE_DEL_MAX */
++	u8				rise_del_max;
+ };
+ 
+ struct meson_ao_cec_g12a_device {
+@@ -183,6 +189,7 @@
+ 	struct cec_msg			rx_msg;
+ 	struct clk			*oscin;
+ 	struct clk			*core;
++	struct clk			*pclk;
+ 	const struct meson_ao_cec_g12a_data *data;
+ };
+ 
+@@ -617,7 +624,8 @@
+ 
+ 	if (ao_cec->data->ctrl2_setup)
+ 		regmap_write(ao_cec->regmap_cec, CECB_CTRL2,
+-			     FIELD_PREP(CECB_CTRL2_RISE_DEL_MAX, 2));
++			     FIELD_PREP(CECB_CTRL2_RISE_DEL_MAX,
++					ao_cec->data->rise_del_max));
+ 
+ 	meson_ao_cec_g12a_irq_setup(ao_cec, true);
+ 
+@@ -669,6 +677,7 @@
+ 		ret = PTR_ERR(base);
+ 		goto out_probe_adapter;
+ 	}
++	base += ao_cec->data->reg_off;
+ 
+ 	ao_cec->regmap = devm_regmap_init_mmio(&pdev->dev, base,
+ 					       &meson_ao_cec_g12a_regmap_conf);
+@@ -684,32 +693,81 @@
+ 		goto out_probe_adapter;
+ 	}
+ 
++	if (ao_cec->data->ext_clk) {
++		ao_cec->pclk = devm_clk_get(&pdev->dev, "pclk");
++		if (IS_ERR(ao_cec->pclk)) {
++			ret = dev_err_probe(&pdev->dev, PTR_ERR(ao_cec->pclk),
++					    "pclk request failed\n");
++			goto out_probe_adapter;
++		}
++		ao_cec->core = devm_clk_get(&pdev->dev, "core");
++		if (IS_ERR(ao_cec->core)) {
++			ret = dev_err_probe(&pdev->dev, PTR_ERR(ao_cec->core),
++					    "core clock request failed\n");
++			goto out_probe_adapter;
++		}
++		ret = clk_prepare_enable(ao_cec->pclk);
++		if (ret) {
++			dev_err(&pdev->dev, "pclk enable failed\n");
++			goto out_probe_adapter;
++		}
++		ret = clk_prepare_enable(ao_cec->core);
++		if (ret) {
++			dev_err(&pdev->dev, "core clock enable failed\n");
++			goto out_probe_pclk;
++		}
++		device_reset_optional(&pdev->dev);
++
++		/* Pulse reset and leave clock enabled before IRQ/registration */
++		regmap_write(ao_cec->regmap, CECB_GEN_CNTL_REG,
++			     CECB_GEN_CNTL_RESET);
++		regmap_update_bits(ao_cec->regmap, CECB_GEN_CNTL_REG,
++				   CECB_GEN_CNTL_FILTER_TICK_SEL |
++				   CECB_GEN_CNTL_FILTER_DEL |
++				   CECB_GEN_CNTL_SYS_CLK_EN |
++				   CECB_GEN_CNTL_CLK_CTRL_MASK,
++				   FIELD_PREP(CECB_GEN_CNTL_FILTER_TICK_SEL,
++					      CECB_GEN_CNTL_FILTER_TICK_1US) |
++				   FIELD_PREP(CECB_GEN_CNTL_FILTER_DEL, 7) |
++				   CECB_GEN_CNTL_SYS_CLK_EN |
++				   FIELD_PREP(CECB_GEN_CNTL_CLK_CTRL_MASK,
++					      CECB_GEN_CNTL_CLK_ENABLE));
++		regmap_update_bits(ao_cec->regmap, CECB_GEN_CNTL_REG,
++				   CECB_GEN_CNTL_RESET, 0);
++		if (ao_cec->data->ctrl2_setup)
++			regmap_write(ao_cec->regmap_cec, CECB_CTRL2,
++				     FIELD_PREP(CECB_CTRL2_RISE_DEL_MAX,
++						ao_cec->data->rise_del_max));
++		meson_ao_cec_g12a_irq_setup(ao_cec, false);
++		regmap_write(ao_cec->regmap, CECB_INTR_CLR_REG, 0x7f);
++	} else {
++		ao_cec->oscin = devm_clk_get(&pdev->dev, "oscin");
++		if (IS_ERR(ao_cec->oscin)) {
++			dev_err(&pdev->dev, "oscin clock request failed\n");
++			ret = PTR_ERR(ao_cec->oscin);
++			goto out_probe_adapter;
++		}
++
++		ret = meson_ao_cec_g12a_setup_clk(ao_cec);
++		if (ret)
++			goto out_probe_adapter;
++
++		ret = clk_prepare_enable(ao_cec->core);
++		if (ret) {
++			dev_err(&pdev->dev, "core clock enable failed\n");
++			goto out_probe_adapter;
++		}
++
++		device_reset_optional(&pdev->dev);
++	}
++
+ 	irq = platform_get_irq(pdev, 0);
+ 	ret = devm_request_threaded_irq(&pdev->dev, irq,
+ 					meson_ao_cec_g12a_irq,
+ 					meson_ao_cec_g12a_irq_thread,
+ 					0, NULL, ao_cec);
+ 	if (ret)
+-		goto out_probe_adapter;
+-
+-	ao_cec->oscin = devm_clk_get(&pdev->dev, "oscin");
+-	if (IS_ERR(ao_cec->oscin)) {
+-		dev_err(&pdev->dev, "oscin clock request failed\n");
+-		ret = PTR_ERR(ao_cec->oscin);
+-		goto out_probe_adapter;
+-	}
+-
+-	ret = meson_ao_cec_g12a_setup_clk(ao_cec);
+-	if (ret)
+-		goto out_probe_adapter;
+-
+-	ret = clk_prepare_enable(ao_cec->core);
+-	if (ret) {
+-		dev_err(&pdev->dev, "core clock enable failed\n");
+-		goto out_probe_adapter;
+-	}
+-
+-	device_reset_optional(&pdev->dev);
++		goto out_probe_core_clk;
+ 
+ 	platform_set_drvdata(pdev, ao_cec);
+ 
+@@ -724,8 +782,13 @@
+ 	if (ret < 0)
+ 		goto out_probe_notify;
+ 
+-	/* Setup Hardware */
+-	regmap_write(ao_cec->regmap, CECB_GEN_CNTL_REG, CECB_GEN_CNTL_RESET);
++	if (!ao_cec->data->ext_clk)
++		regmap_write(ao_cec->regmap, CECB_GEN_CNTL_REG, CECB_GEN_CNTL_RESET);
++	else
++		dev_info(&pdev->dev,
++			 "SC2 AO-CEC-B registered (off=0x%x pclk=%lu core=%lu rise_del=%u irq=%d)\n",
++			 ao_cec->data->reg_off, clk_get_rate(ao_cec->pclk),
++			 clk_get_rate(ao_cec->core), ao_cec->data->rise_del_max, irq);
+ 
+ 	return 0;
+ 
+@@ -734,6 +797,9 @@
+ 
+ out_probe_core_clk:
+ 	clk_disable_unprepare(ao_cec->core);
++out_probe_pclk:
++	if (ao_cec->pclk)
++		clk_disable_unprepare(ao_cec->pclk);
+ 
+ out_probe_adapter:
+ 	cec_delete_adapter(ao_cec->adap);
+@@ -747,11 +813,13 @@
+ {
+ 	struct meson_ao_cec_g12a_device *ao_cec = platform_get_drvdata(pdev);
+ 
+-	clk_disable_unprepare(ao_cec->core);
+-
+ 	cec_notifier_cec_adap_unregister(ao_cec->notify, ao_cec->adap);
+ 
+ 	cec_unregister_adapter(ao_cec->adap);
++
++	clk_disable_unprepare(ao_cec->core);
++	if (ao_cec->pclk)
++		clk_disable_unprepare(ao_cec->pclk);
+ }
+ 
+ static const struct meson_ao_cec_g12a_data ao_cec_g12a_data = {
+@@ -760,6 +828,14 @@
+ 
+ static const struct meson_ao_cec_g12a_data ao_cec_sm1_data = {
+ 	.ctrl2_setup = true,
++	.rise_del_max = 2,
++};
++
++static const struct meson_ao_cec_g12a_data ao_cec_sc2_data = {
++	.ctrl2_setup = true,
++	.reg_off = 0x38,
++	.ext_clk = true,
++	.rise_del_max = 8,
+ };
+ 
+ static const struct of_device_id meson_ao_cec_g12a_of_match[] = {
+@@ -771,6 +847,10 @@
+ 		.compatible = "amlogic,meson-sm1-ao-cec",
+ 		.data = &ao_cec_sm1_data,
+ 	},
++	{
++		.compatible = "amlogic,meson-sc2-ao-cec",
++		.data = &ao_cec_sc2_data,
++	},
+ 	{ /* sentinel */ }
+ };
+ MODULE_DEVICE_TABLE(of, meson_ao_cec_g12a_of_match);

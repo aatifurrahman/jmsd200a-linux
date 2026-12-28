@@ -1,0 +1,39 @@
+// SPDX-License-Identifier: (GPL-2.0-only OR MIT)
+/*
+ * Experimental JMSD200A DTS adding SC2 AO-CEC-B node (Stage 1+ testing).
+ * Leaves the proven base DTS (dts/meson-sc2-s905x4-jio-jmsd200a.dts) untouched.
+ */
+#include "meson-sc2-s905x4-jio-jmsd200a.dts"
+#include <dt-bindings/clock/amlogic,s4-peripherals-clkc.h>
+#include <dt-bindings/reset/amlogic,meson-s4-reset.h>
+
+&periphs_pinctrl {
+	func-cec-b {
+		cec_b_h_pins: group-cec-b-h-pins {
+			pinmux = <AML_PINMUX(AMLOGIC_GPIO_H, 3, 5)>;
+		};
+	};
+};
+
+&apb4 {
+	cec: cec@44000 {
+		compatible = "amlogic,meson-sc2-ao-cec";
+		reg = <0x0 0x44000 0x0 0x100>;
+		interrupts = <GIC_SPI 180 IRQ_TYPE_EDGE_RISING>;
+		clocks = <&clkc_periphs CLKID_CECB_32K_CLKOUT>,
+			 <&clkc_periphs CLKID_CEC>;
+		clock-names = "core", "pclk";
+		assigned-clocks = <&clkc_periphs CLKID_CECB_32K_DIV>,
+				  <&clkc_periphs CLKID_CECB_32K_SEL_PRE>,
+				  <&clkc_periphs CLKID_CECB_32K_SEL>;
+		assigned-clock-parents = <0>,
+					 <&clkc_periphs CLKID_CECB_32K_DIV>,
+					 <&clkc_periphs CLKID_CECB_32K_SEL_PRE>;
+		assigned-clock-rates = <32768>, <0>, <0>;
+		resets = <&reset RESET_CEC>;
+		hdmi-phandle = <&hdmi_tx>;
+		pinctrl-names = "default";
+		pinctrl-0 = <&cec_b_h_pins>;
+		status = "okay";
+	};
+};

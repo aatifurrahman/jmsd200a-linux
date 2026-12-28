@@ -11,6 +11,8 @@
 #include <dt-bindings/input/input.h>
 #include <dt-bindings/leds/common.h>
 #include <dt-bindings/sound/meson-g12a-tohdmitx.h>
+#include <dt-bindings/clock/amlogic,s4-peripherals-clkc.h>
+#include <dt-bindings/reset/amlogic,meson-s4-reset.h>
 
 / {
 	model = "Jio JMSD200A";
@@ -226,6 +228,35 @@
 			pinmux = <AML_PINMUX(AMLOGIC_GPIO_D, 5, 1)>;
 			bias-disable;
 		};
+	};
+
+	func-cec-b {
+		cec_b_h_pins: group-cec-b-h-pins {
+			pinmux = <AML_PINMUX(AMLOGIC_GPIO_H, 3, 5)>;
+		};
+	};
+};
+
+&apb4 {
+	cec: cec@44000 {
+		compatible = "amlogic,meson-sc2-ao-cec";
+		reg = <0x0 0x44000 0x0 0x100>;
+		interrupts = <GIC_SPI 180 IRQ_TYPE_EDGE_RISING>;
+		clocks = <&clkc_periphs CLKID_CECB_32K_CLKOUT>,
+			 <&clkc_periphs CLKID_CEC>;
+		clock-names = "core", "pclk";
+		assigned-clocks = <&clkc_periphs CLKID_CECB_32K_DIV>,
+				  <&clkc_periphs CLKID_CECB_32K_SEL_PRE>,
+				  <&clkc_periphs CLKID_CECB_32K_SEL>;
+		assigned-clock-parents = <0>,
+					 <&clkc_periphs CLKID_CECB_32K_DIV>,
+					 <&clkc_periphs CLKID_CECB_32K_SEL_PRE>;
+		assigned-clock-rates = <32768>, <0>, <0>;
+		resets = <&reset RESET_CEC>;
+		hdmi-phandle = <&hdmi_tx>;
+		pinctrl-names = "default";
+		pinctrl-0 = <&cec_b_h_pins>;
+		status = "okay";
 	};
 };
 
