@@ -1,0 +1,14 @@
+[Unit]
+Description=JMSD200A Lightweight Phone Web Remote (/dev/uinput)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+ExecStartPre=/sbin/modprobe uinput
+ExecStart=/usr/bin/python3 /usr/local/sbin/jmsd200a-webremote.py --bind 0.0.0.0 --port 8765
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target
