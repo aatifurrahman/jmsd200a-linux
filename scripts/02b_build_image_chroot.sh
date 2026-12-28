@@ -219,6 +219,13 @@ install -D -m 755 "$ROOTFS_OVR/jmsd200a-led.sh" "$MNT/usr/lib/systemd/system-shu
 install -D -m 644 "$ROOTFS_OVR/90-jmsd200a-led.rules" "$MNT/etc/udev/rules.d/90-jmsd200a-led.rules"
 install -D -m 644 "$ROOTFS_OVR/10-meson.conf" "$MNT/etc/X11/xorg.conf.d/10-meson.conf"
 install -D -m 644 "$ROOTFS_OVR/rtw88.conf" "$MNT/etc/modprobe.d/rtw88.conf"
+install -D -m 644 "$ROOTFS_OVR/blacklist-ao-cec-g12a.conf" "$MNT/etc/modprobe.d/blacklist-ao-cec-g12a.conf"
+install -D -m 644 "$ROOTFS_OVR/jmsd200a-cec.conf" "$MNT/etc/modules-load.d/jmsd200a-cec.conf"
+if [ -f "$ARTIFACTS/ao-cec-g12a-sc2.ko" ]; then
+    KVER="$(basename "$MOD_TAR" .tar.gz | sed 's/^modules-//')"
+    echo "Installing SC2 HDMI-CEC module: ao-cec-g12a-sc2.ko (kver=$KVER)"
+    install -D -m 644 "$ARTIFACTS/ao-cec-g12a-sc2.ko" "$MNT/lib/modules/$KVER/extra/ao-cec-g12a-sc2.ko"
+fi
 
 install -D -m 755 "$ARTIFACTS/tee-supplicant" "$MNT/usr/local/sbin/tee-supplicant"
 [ -f "$ARTIFACTS/optee-client-LICENSE" ] && install -D -m 644 "$ARTIFACTS/optee-client-LICENSE" "$MNT/usr/local/share/doc/optee-client/LICENSE"
@@ -326,7 +333,7 @@ mount --bind /dev "$MNT/dev"
 mount --bind /dev/pts "$MNT/dev/pts"
 mount -t tmpfs tmpfs "$MNT/run"
 
-PKGS=(locales zram-tools dmsetup v4l-utils curl)
+PKGS=(locales zram-tools dmsetup v4l-utils ir-keytable curl)
 if [ "$DE" != "none" ]; then
     PKGS+=(
         lightdm lightdm-gtk-greeter
@@ -363,6 +370,11 @@ fi
 if [ -f /tmp/vaapi-driver.deb ]; then
     dpkg -i /tmp/vaapi-driver.deb || apt-get \$APT_OPTS install -y --no-install-recommends -f
     rm -f /tmp/vaapi-driver.deb
+fi
+if command -v depmod >/dev/null 2>&1; then
+    for kd in /lib/modules/*; do
+        [ -d "$kd" ] && depmod -a "$(basename "$kd")" || true
+    done
 fi
 if [ -d /tmp/extra-debs ] && ls /tmp/extra-debs/*.deb >/dev/null 2>&1; then
     dpkg -i /tmp/extra-debs/*.deb || apt-get \$APT_OPTS install -y --no-install-recommends -f

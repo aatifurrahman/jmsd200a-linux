@@ -26,11 +26,13 @@ FORBIDDEN_RE = re.compile(
 PAYLOAD_FULL = (
     "main-rootfs.tar.gz",
     "modules-7.3.9-jmsc200a-b3.tar.gz",
+    "ao-cec-g12a-sc2.ko",
     "tee-supplicant",
     "optee-client-LICENSE",
     "jmsc200a-libva-v4l2-request_1.2-1jmsc1_arm64.deb",
 )
 PAYLOAD_LITE = (
+    "ao-cec-g12a-sc2.ko",
     "tee-supplicant",
     "optee-client-LICENSE",
     "jmsc200a-libva-v4l2-request_1.2-1jmsc1_arm64.deb",
@@ -63,9 +65,12 @@ def collect_dir(repo: pathlib.Path, rel: str):
     base = repo / rel
     if not base.exists():
         return []
+    skip_suffixes = {".pyc", ".o", ".ko", ".cmd", ".mod", ".order", ".symvers"}
     items = []
     for p in sorted(base.rglob("*")):
-        if not p.is_file() or "__pycache__" in p.parts or p.suffix == ".pyc":
+        if not p.is_file() or "__pycache__" in p.parts:
+            continue
+        if p.suffix in skip_suffixes or p.name.endswith(".mod.c") or p.name.startswith("."):
             continue
         items.append((p, p.relative_to(repo).as_posix()))
     return items

@@ -1,3 +1,6 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: jmsd200a-linux contributors <noreply@invalid>
+Date: Mon, 28 Dec 2026 12:00:00 +0530
 Subject: [PATCH] media: cec: meson: ao-cec-g12a: add SC2 (S905X4) CEC-B support
 
 Add compatible "amlogic,meson-sc2-ao-cec" for Amlogic SC2 (S905X4):
@@ -9,8 +12,11 @@ Add compatible "amlogic,meson-sc2-ao-cec" for Amlogic SC2 (S905X4):
 Live-verified on Jio JMSD200A (7.3.9-jmsc200a-b3) against Redmi TV:
 physical address 2.0.0.0, 36 ms RTT, 0 failed / 0 warnings in cec-compliance.
 
-Signed-off-by: jmsd200a-linux contributors
+Signed-off-by: jmsd200a-linux contributors <noreply@invalid>
 ---
+ drivers/media/cec/platform/meson/ao-cec-g12a.c | 112 +++++++++++++++++++-----
+ 1 file changed, 87 insertions(+), 25 deletions(-)
+
 --- a/drivers/media/cec/platform/meson/ao-cec-g12a.c
 +++ b/drivers/media/cec/platform/meson/ao-cec-g12a.c
 @@ -171,6 +171,12 @@
