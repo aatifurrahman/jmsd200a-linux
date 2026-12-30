@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: GPL-2.0-only
-# Ubuntu-26.04-friendly builder for jmsc200a-libva-v4l2-request_1.2-1jmsc1_arm64.deb
+# Ubuntu-26.04-friendly builder for jmsc200a-libva-v4l2-request_1.2-5jmsc1_arm64.deb
 # (megi's VA-API driver for V4L2 stateless decoders, GPL-3.0-or-later).
 #
 # Reuses out/main-rootfs.tar.gz + Ubuntu 26.04's qemu-aarch64 (qemu-user +
@@ -17,7 +17,9 @@ TAG="1.2"
 COMMIT="0a5aa2b3a78094bca2c4e8d79315bc6b6444ce57"
 TREE_SHA256="f67d592e6472e865299db5a9e169bc35d396b5fadd953f6a44e0a2960172520d"
 PKG="jmsc200a-libva-v4l2-request"
-VER="${TAG}-1jmsc1"
+VER="${TAG}-5jmsc1"
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+PATCH_DIR="$(readlink -f "$SCRIPT_DIR/../build/patches/libva-v4l2-request")"
 
 ARTIFACTS="./out"
 OUT_DIR="./out"
@@ -115,6 +117,13 @@ B="/build/libva-v4l2-request"
 rm -rf "$CHROOT_DIR$B"
 mkdir -p "$CHROOT_DIR$B/src"
 git -C "$G" archive --format=tar "$COMMIT" | tar -C "$CHROOT_DIR$B/src" -xf -
+PATCHES=""
+for p in "$PATCH_DIR"/*.patch; do
+    [ -f "$p" ] || continue
+    echo "  patch $(basename "$p")"
+    patch -d "$CHROOT_DIR$B/src" -p1 --forward --batch < "$p" >/dev/null || { echo "ABORT: patch failed: $p" >&2; exit 1; }
+    PATCHES="$PATCHES $(basename "$p")"
+done
 
 cat > "$CHROOT_DIR/tmp/build_vaapi.sh" <<EOF
 #!/bin/bash
@@ -147,8 +156,11 @@ D="$R/usr/share/doc/$PKG"
 mkdir -p "$D" "$R/DEBIAN"
 install -m 644 "$CHROOT_DIR$B/src/COPYING" "$D/COPYING"
 install -m 644 "$CHROOT_DIR$B/src/README" "$D/README"
+for p in "$PATCH_DIR"/*.patch; do
+    [ -f "$p" ] && install -m 644 "$p" "$D/"
+done
 cat > "$D/copyright" <<EOF
-libva-v4l2_request $TAG ($COMMIT)
+libva-v4l2_request $TAG ($COMMIT) with JMSC200A patches:$PATCHES
 Source: $SRC_URL
 Copyright: Ondrej Jirman (megi) and contributors; based on bootlin's libva-v4l2-request
 License: GPL-3.0-or-later (full text: COPYING)

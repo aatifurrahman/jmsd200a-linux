@@ -1,12 +1,16 @@
-name: Build Kodi 22 & FFmpeg (native arm64)
+name: Build Media DEBs (libva, FFmpeg, Kodi 22 - native arm64)
 
 on:
   workflow_dispatch:
     inputs:
+      build_libva:
+        description: "Build jmsc200a-libva-v4l2-request 1.2-5jmsc1 (VA-API patches 0001-0005)"
+        type: boolean
+        default: true
       build_kodi:
         description: "Build Kodi 22 (GBM + v4l2-request + libCEC)"
         type: boolean
-        default: true
+        default: false
       rebuild_ffmpeg:
         description: "Force rebuild FFmpeg even if cached"
         type: boolean
@@ -34,10 +38,25 @@ jobs:
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y --no-install-recommends \
-            debootstrap debian-archive-keyring curl file binutils dpkg-dev xz-utils
+            debootstrap debian-archive-keyring curl file binutils dpkg-dev xz-utils patch git
           if ! command -v aarch64-linux-gnu-readelf >/dev/null 2>&1; then
             sudo ln -sf "$(command -v readelf)" /usr/local/bin/aarch64-linux-gnu-readelf
           fi
+
+      - name: Build jmsc200a-libva-v4l2-request (arm64)
+        if: ${{ inputs.build_libva }}
+        run: |
+          mkdir -p out/debs
+          sudo bash build/build-libva-v4l2-request.sh /var/tmp/jmsd-arm64-chroot out/debs
+
+      - name: Upload libva-v4l2-request .deb immediately
+        if: ${{ inputs.build_libva }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: jmsc200a-libva-v4l2-request-arm64
+          path: out/debs/jmsc200a-libva-v4l2-request_*_arm64.deb
+          if-no-files-found: error
+          retention-days: 30
 
       - name: Restore cached FFmpeg .deb
         id: ffmpeg-cache
@@ -45,7 +64,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: out/debs/jmsc200a-ffmpeg-v4l2request_*_arm64.deb
-          key: ffmpeg-v4l2req-arm64-${{ hashFiles('build/build-ffmpeg-v4l2request.sh', 'build/lib-arm64-chroot.sh') }}
+          key: ffmpeg-v4l2req-arm64-${{ hashFiles('build/build-ffmpeg-v4l2request.sh', 'build/patches/ffmpeg-v4l2request/*.patch', 'build/lib-arm64-chroot.sh') }}
 
       - name: Build jmsc200a-ffmpeg-v4l2request (arm64)
         if: ${{ inputs.rebuild_ffmpeg || steps.ffmpeg-cache.outputs.cache-hit != 'true' }}

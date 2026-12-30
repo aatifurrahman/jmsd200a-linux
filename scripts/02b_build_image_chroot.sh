@@ -245,9 +245,16 @@ ln -sf /etc/systemd/system/jmsc200a-vdec.service "$MNT/etc/systemd/system/multi-
 install -D -m 644 "$ROOTFS_OVR/50-jmsc200a-vaapi.conf" "$MNT/etc/environment.d/50-jmsc200a-vaapi.conf"
 install -D -m 644 "$ROOTFS_OVR/jmsc200a-vaapi.sh" "$MNT/etc/profile.d/jmsc200a-vaapi.sh"
 install -D -m 644 "$ROOTFS_OVR/media/51-jmsc200a-firefox-rdd.conf" "$MNT/etc/environment.d/51-jmsc200a-firefox-rdd.conf"
+install -D -m 644 "$ROOTFS_OVR/media/52-jmsc200a-gst-av1.conf" "$MNT/etc/environment.d/52-jmsc200a-gst-av1.conf"
+install -D -m 644 "$ROOTFS_OVR/media/jmsc200a-gst-av1.sh" "$MNT/etc/profile.d/jmsc200a-gst-av1.sh"
 install -D -m 644 "$ROOTFS_OVR/media/jmsc200a-firefox-policies.json" "$MNT/etc/firefox/policies/policies.json"
 install -D -m 644 "$ROOTFS_OVR/media/jmsc200a-firefox-policies.json" "$MNT/etc/firefox-esr/policies/policies.json"
 install -D -m 644 "$ROOTFS_OVR/media/MEDIA.txt" "$MNT/usr/local/share/doc/jmsc200a/MEDIA.txt"
+install -D -m 644 "$ROOTFS_OVR/desktop/80-jmsc200a-hide-emmc.rules" "$MNT/etc/udev/rules.d/80-jmsc200a-hide-emmc.rules"
+install -D -m 644 "$ROOTFS_OVR/desktop/zram-generator.conf" "$MNT/etc/systemd/zram-generator.conf"
+install -D -m 644 "$ROOTFS_OVR/desktop/90-jmsc200a-zram.conf" "$MNT/etc/sysctl.d/90-jmsc200a-zram.conf"
+install -D -m 644 "$ROOTFS_OVR/desktop/jmsc200a-sleep.conf" "$MNT/etc/systemd/sleep.conf.d/50-jmsc200a.conf"
+install -D -m 644 "$ROOTFS_OVR/media/kodi-guisettings.xml" "$MNT/etc/skel/.kodi/userdata/guisettings.xml"
 install -D -m 755 "$ROOTFS_OVR/jmsc200a-usb-mode.sh" "$MNT/usr/local/sbin/jmsc200a-usb-mode"
 install -D -m 644 "$ROOTFS_OVR/jmsc200a-usb-mode.service" "$MNT/etc/systemd/system/jmsc200a-usb-mode.service"
 install -D -m 644 "$ROOTFS_OVR/jmsc200a-usb0-nm.conf" "$MNT/etc/NetworkManager/conf.d/50-jmsc200a-usb0.conf"
@@ -333,7 +340,7 @@ mount --bind /dev "$MNT/dev"
 mount --bind /dev/pts "$MNT/dev/pts"
 mount -t tmpfs tmpfs "$MNT/run"
 
-PKGS=(locales zram-tools dmsetup v4l-utils ir-keytable curl)
+PKGS=(locales systemd-zram-generator dmsetup v4l-utils ir-keytable curl)
 if [ "$DE" != "none" ]; then
     PKGS+=(
         lightdm lightdm-gtk-greeter
@@ -391,15 +398,6 @@ rm -rf /tmp/extra-debs /tmp/extra-debs-nonfree
 sed -i 's/^# *en_US.UTF-8 UTF-8/en_US.UTF-8 UTF-8/' /etc/locale.gen
 locale-gen en_US.UTF-8
 update-locale LANG=en_US.UTF-8
-cat > /etc/default/zramswap <<'ZRAM'
-ALGO=zstd
-PERCENT=50
-PRIORITY=100
-ZRAM
-cat > /etc/sysctl.d/99-zram.conf <<'SYSCTL'
-vm.swappiness=100
-vm.page-cluster=0
-SYSCTL
 mkdir -p /etc/systemd/journald.conf.d
 cat > /etc/systemd/journald.conf.d/50-jmsd-size.conf <<'JRNL'
 [Journal]
@@ -452,7 +450,7 @@ WP
     cat > "/home/$UNAME/.config/mpv/mpv.conf" <<'MPV'
 hwdec=vaapi
 vo=gpu
-gpu-context=x11egl,drm
+gpu-context=wayland,x11egl,drm
 profile=fast
 opengl-glfinish=yes
 MPV
