@@ -85,3 +85,30 @@ Please research **only** verified mainline Linux, BlueZ, `systemd`/`hwdb`, Realt
 - **Do not rely on `CONFIG_LIRC` or `/dev/lirc0`** (not compiled in this kernel).
 - **Do not fabricate `MSC_SCAN` values, GATT UUIDs, or untested BlueZ flags.** Clearly separate verified upstream facts from hypotheses awaiting live capture.
 - **Never ask for or output real MAC addresses, Bluetooth LTKs, serial numbers, or personal identifiers.**
+
+---
+
+## 5. External Research Findings (Integrated — Awaiting Live Capture)
+
+- **Identity (`0x0509`):** Bluetooth SIG Company ID `0x0509` belongs to *Garage Smart, Inc.* (likely borrowed/misused by the remote OEM). No `0x0509` entry exists in mainline `hid-ids.h`, `hid-quirks.c`, or systemd `60-keyboard.hwdb`. Start with `hid-generic`.
+- **Why OK does nothing (`KEY_SELECT`, `353`):** In `xkb-data 2.41`, `<I361>` (`KEY_SELECT`) has **no keysym**, and Kodi `EvdevKeyMapping.cpp` has no fallback for it. **Remapping only `KEY_SELECT` → `enter` in `hwdb`** fixes both Wayland/LXQt and Kodi.
+- **Keep `KEY_BACK` & `KEY_HOMEPAGE`:** `KEY_BACK` maps to `XF86Back` and `KEY_HOMEPAGE` to `XF86HomePage` (both mapped by Kodi; bind in `labwc` `rc.xml` if needed).
+- **Remap tool choice:**
+  - **Recommended:** `udev hwdb` (`rootfs/input/61-jmsd200a-ble-remote.hwdb`, zero daemon).
+  - **Avoid `keyd`:** drops selected codes > 255 (no `KEY_SELECT` mapping).
+  - **Fallback for chords/long-press:** `evsieve`.
+- **BlueZ `input.conf` / `main.conf`:** Keep **`UserspaceHID=true`** and **`ClassicBondedOnly=true`**. **Avoid `UserspaceHID=persist`** (keeps keyboard node alive across disconnects, risking stuck keys). Leave `[LE]` connection intervals, latency, and `Privacy` at defaults until `btmon` proves an issue.
+- **Voice key (`KEY_SEARCH`, `217`):** On next Linux boot, check `bluetoothctl info` for Android ATV Voice UUID `AB5E0001-...` (if present, [`ATVVoice`](https://github.com/b0o/ATVVoice) exposes it as a PipeWire mic; otherwise remap the button as a normal key).
+- **Dual-boot pairing:** Verify both OSes share the same BT adapter address before transferring `LTK`/`EDIV`/`Rand`/`IRK`/`CSRK` to `/var/lib/bluetooth/<adapter>/<device>/info`.
+
+### Live Linux Capture Commands (Do Not Paste Raw `.btsnoop`)
+```bash
+uname -r; bluetoothd -v; dpkg -l xkb-data kodi | tail -2
+grep -n '<I361>' /usr/share/X11/xkb/symbols/inet
+dmesg | grep -iE 'rtl_bt|fw version|hid|0509'
+bluetoothctl info <MAC> | sed -E 's/([0-9A-F]{2}:){5}[0-9A-F]{2}/XX/g'
+sudo cat /sys/kernel/debug/hid/0005:0509:011[34].*/rdesc
+udevadm info /dev/input/eventX | grep -E 'ID_INPUT|ID_BUS|KEYBOARD_KEY'
+sudo evtest /dev/input/eventX        # press each key once, then hold one
+sudo btmon -w /tmp/hog.btsnoop       # during reconnect and any glitch (inspect locally)
+```
