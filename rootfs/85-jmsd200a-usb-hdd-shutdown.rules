@@ -1,0 +1,4 @@
+# JMSD200A: flush write-back cache and spin down USB HDDs (START STOP UNIT) on
+# poweroff while leaving them running on reboot and during normal operation.
+# The board keeps USB 5V VBUS live after poweroff (no switchable VBUS GPIO).
+ACTION=="add|change", SUBSYSTEM=="scsi_disk", SUBSYSTEMS=="usb", ATTR{manage_shutdown}="1"
