@@ -6,11 +6,12 @@
 
 ## 1. Ready Now (Zero Bloat, Zero Kernel Rebuild)
 
-### A. Lightweight Phone Web Remote (`rootfs/input/jmsd200a-webremote.py`)
-Replaces KDE Connect (~`150–300 MB` of KF6/Qt deps) with **one ~`200`-line Python 3 stdlib script** using `/dev/uinput` (`CONFIG_INPUT_UINPUT=m` is already built for `7.3.9-jmsc200a-b3`):
-- Works identically across **LXQt Wayland (`labwc`), Xorg, AND Kodi** (real kernel input events).
-- Open `http://jmsd200a.local:8765` (or `http://<STB_IP>:8765`) on **any phone browser** — zero app install needed.
-- Includes **D-pad** (`Up/Down/Left/Right/OK/Back/Home/Menu`), **touchpad** (drag move, tap click, right-click, scroll), **media/volume keys**, and **real phone keyboard text entry**.
+### A. Lightweight Phone & Desktop Web Remote (`rootfs/input/jmsd200a-webremote.py`)
+Replaces KDE Connect (~`150–300 MB` of KF6/Qt deps) with a single zero-dependency Python 3 stdlib script using `/dev/uinput` (`CONFIG_INPUT_UINPUT=m` is already built for `7.3.9-jmsc200a-b3`):
+- Works identically across **LightDM login, LXQt Wayland (`labwc`), Xorg, AND Kodi** (real kernel input events).
+- Open `http://jmsd200a.local:8765` (or `http://<STB_IP>:8765`) from **any phone or laptop browser** — zero app install needed.
+- **Phone mode:** D-pad (`Up/Down/Left/Right/OK/Back/Home/Menu`), touchpad (drag move, tap click, right-click, scroll), media/volume keys, and text entry.
+- **Desktop mode (auto-selected on wide fine-pointer screens):** live laptop keyboard + mouse pass-through (`/api/ev` with 114 `KeyboardEvent.code` keys, Pointer Lock relative mouse + drag fallback, vertical/horizontal scroll, shortcut combos, masked password / `+ Enter` text sender, and 5 s watchdog stuck-key protection).
 - Optional `--token SECRET` query auth (`?t=SECRET`).
 
 Install on booted Linux:
@@ -54,8 +55,12 @@ Note:
 - `beta3` kernel has `CONFIG_LIRC` unset (`/dev/lirc0` absent), so stick with `ir-keytable` (`rc0`, `[nec]` protocol).
 - Many **TV remotes (like Mi/Redmi TV)** send **BLE** for D-pad/OK and **IR** only for Power/Vol/Mute — test with `sudo ir-keytable -p nec -t` using a known **NEC IR remote** (or universal IR phone blaster app set to NEC/Amlogic).
 
-### B. Jio BLE Remote (`VID:0x1d5a`, `PID:0xc081` / `0xc082`)
-From Android `/vendor/etc/remote.txt`, `/vendor/usr/keylayout/Vendor_1d5a_Product_c08{1,2}.kl`, and `dumpsys bluetooth_manager`:
+### B. Jio BLE Remote (`0509:0113` / `0509:0114` — Verified Fixed!)
+> **Status:** Actual paired hardware is **`0509:0113`** (sibling keylayout `0509:0114`), **not** `1d5a:c081`/`c082` from `/vendor/etc/remote.txt`. See [BLE_REMOTE_RESEARCH_HANDOFF.md](BLE_REMOTE_RESEARCH_HANDOFF.md) Section 6 for the full verified root cause and fix:
+> - **Keymap:** `rootfs/input/61-jmsd200a-ble-remote.hwdb` (`KEYBOARD_KEY_c0041=enter`, installed automatically by `02b_build_image_chroot.sh`).
+> - **BT Firmware fix (stops drops & stuck keys):** replace only `/lib/firmware/rtl_bt/rtl8822cs_fw.bin` with Debian `firmware-realtek 20250410-2` (`0xb5d66dcb`), keeping the unit-specific 84-byte `rtl8822cs_config.bin` (do not commit proprietary firmware binaries).
+
+Legacy Android `/vendor/etc/remote.txt` notes (kept for reference only):
 ```text
 VENDOR_ID:0x1d5a
 PRODUCT_ID:0xc081

@@ -112,3 +112,42 @@ udevadm info /dev/input/eventX | grep -E 'ID_INPUT|ID_BUS|KEYBOARD_KEY'
 sudo evtest /dev/input/eventX        # press each key once, then hold one
 sudo btmon -w /tmp/hog.btsnoop       # during reconnect and any glitch (inspect locally)
 ```
+
+---
+
+## 6. Live Verification & Final Fix (Resolved)
+
+Tested on mainline Linux `7.3.9-jmsc200a-b3` (`aarch64`, Debian 13 `trixie`, `bluez 5.82-1.1`, `xkb-data 2.42-1`, Kodi 22 GBM) with two physical `0509:0113` Jio BLE remotes:
+
+- **Verified remote GATT profile:**
+  - `Modalias: bluetooth:v0509p0113d0000` (standard 179-byte HID report descriptor: Keyboard ID `1`, Consumer Control ID `2`, Mouse ID `3`).
+  - Android **ATV Voice** service UUID **`ab5e0001-5a21-4f05-bc7d-af01f617b664`** is present (optional `ATVVoice` candidate for mic support).
+  - Additional vendor services: `00001920-...`, `00006287-...`, `0000d0ff-...` (Realtek BLE OTA/vendor).
+  - Advertised manufacturer data carries Realtek (`0x005d`) `KMSWand` payload.
+- **Confirmed `evdev` / `hwdb` fix:**
+  - Installed `rootfs/input/61-jmsd200a-ble-remote.hwdb` mapping `KEYBOARD_KEY_c0041=enter` (`KEY_SELECT` `353` -> `KEY_ENTER` `28`). Verified active via `udevadm info` and `evtest` (clean `value=1` / `value=0` press/release on all captured keys).
+- **Root cause of drops, stuck repeating keys, and Kodi flickering:**
+  - The same remote stayed rock-solid on an x86_64 Ubuntu laptop (`Intel AX211`, BlueZ `5.85`), isolating the fault to the STB's `RTL8822CS` H5 stack.
+  - On the STB running the older OEM Android `rtl8822cs_fw.bin` (`75,004 B`, `Realtech`, `fw_ver=0x9de58770`, `patches=3`), `btmon` and `journalctl` showed:
+    - Repeated `hog-lib.c` ATT `0x0E` errors and missing `org.bluez.Battery1.Percentage` (`Trying to update an unregistered battery`).
+    - Remote re-asserts `Connection interval: 10 ms`, **`Peripheral latency: 49`** (~500 ms sleep window), `Timeout: 3000 ms` via `L2CAP Connection Parameter Update Request` even after editing `[ConnectionParameters]` in BlueZ `info`.
+    - Repeated **`433–437 ms`** latency spikes (exceeding evdev `REP_DELAY=250 ms`, `REP_PERIOD=33 ms`), followed by dropped connections (`Opcode 0x0406 failed: -107`) that left the last pressed key stuck repeating in Kodi until manual disconnect.
+- **Permanent fix (verified across cold reboot):**
+  - Replaced **only** `/lib/firmware/rtl_bt/rtl8822cs_fw.bin` with the version from Debian `trixie/non-free-firmware` `firmware-realtek 20250410-2` (`63,936 B`, **`fw version 0xb5d66dcb`**), **preserving** the unit-specific 84-byte `/lib/firmware/rtl_bt/rtl8822cs_config.bin`.
+  - **Do not** run `apt install firmware-realtek` directly without backing up `/lib/firmware/rtl_bt/rtl8822cs_config.bin` first (do not commit proprietary firmware binaries to this repo).
+  - Safe extraction command (keeps `.oem.bak` rollback backups):
+    ```bash
+    mkdir -p /tmp/rtfw && cd /tmp/rtfw
+    apt-get download firmware-realtek
+    dpkg-deb -x firmware-realtek_*.deb .
+    sudo cp -n /lib/firmware/rtl_bt/rtl8822cs_fw.bin /lib/firmware/rtl_bt/rtl8822cs_fw.bin.oem.bak
+    sudo cp -n /lib/firmware/rtl_bt/rtl8822cs_config.bin /lib/firmware/rtl_bt/rtl8822cs_config.bin.oem.bak
+    sudo cp usr/lib/firmware/rtl_bt/rtl8822cs_fw.bin /lib/firmware/rtl_bt/rtl8822cs_fw.bin
+    ```
+  - **Post-reboot result (with `serial0-0/power/control` back at default `auto`):**
+    - `dmesg` loads `fw version 0xb5d66dcb` cleanly with zero BT errors.
+    - `org.bluez.Battery1.Percentage` now reports properly (`97%`).
+    - Remote reconnects automatically in Kodi 22 and navigates smoothly without drops or stuck keys.
+    - No `serial0-0` runtime-PM udev workaround or `input.conf` / `disable_ertm` hack is required.
+- **Login screen note:**
+  - `lightdm-gtk-greeter` runs on X11, where `onboard` renders an OSK for mouse/touch input (not navigable via remote arrow keys). For headless/broken-keyboard login or desktop control, use `rootfs/input/jmsd200a-webremote.py` (`http://<STB_IP>:8765/`, Desktop mode).
