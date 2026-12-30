@@ -1,10 +1,36 @@
 # systemd hwdb override for JioSTB BLE Remote (Bluetooth SIG ID 0x0509, PID 0x0113 / 0x0114)
-# Live-verified on JMSD200A (Linux 7.3.9-jmsc200a-b3, BlueZ 5.82, xkb-data 2.42-1, Kodi 22):
-#   evtest on "JIO BLE Remote Keyboard": MSC_SCAN=c0041 -> KEY_SELECT (353)
+# Full key capture verified via `evtest` on Linux (BlueZ 5.82+, xkb-data 2.42-1, Kodi 22):
+#   evdev:input:b0005v0509p0113*  ("JIO BLE Remote Keyboard")
 #
-# Why: KEY_SELECT (353, XKB <I361>) has NO keysym in xkb-data 2.42-1 and NO Kodi evdev fallback.
-# Remapping c0041 -> enter fixes OK/Center in Wayland/LXQt, Chromium, and Kodi.
-# KEY_BACK (158 -> XF86Back) and KEY_HOMEPAGE (172 -> XF86HomePage) are left untouched.
+# Complete verified MSC_SCAN map (all keys send clean press value=1 and release value=0):
+#   c0041 -> KEY_SELECT (353)   [OK / Center]  **REMAPPED TO enter BELOW**
+#   c0042 -> KEY_UP (103)       [Up]
+#   c0044 -> KEY_LEFT (105)     [Left]
+#   c0045 -> KEY_RIGHT (106)    [Right]
+#   c0224 -> KEY_BACK (158)     [Back -> XF86Back; kept for Kodi]
+#   c0223 -> KEY_HOMEPAGE (172) [Home -> XF86HomePage; kept for Kodi]
+#   c0030 -> KEY_POWER (116)    [Power]
+#   c0221 -> KEY_SEARCH (217)   [Mic / Search]
+#   c009d -> KEY_CHANNELDOWN (403) [Ch-]
+#   c00cd -> KEY_PLAYPAUSE (164) [Play/Pause]
+#   c00b4 -> KEY_REWIND (168)   [Rewind]
+#   c00b3 -> KEY_FASTFORWARD (208) [Fast Forward]
+#   c00b2 -> KEY_RECORD (167)   [Record]
+#   c0089 -> KEY_TV (377)       [TV]
+#   70075 -> KEY_HELP (138)     [Help]
+#   7001e..70026 -> KEY_1..KEY_9, 70027 -> KEY_0
+#   7003e -> KEY_F5 (63)
+#   70041 -> KEY_F8 (66)        [Info on Android]
+#   70042 -> KEY_F9 (67)        [Blue on Android]
+#   70043 -> KEY_F10 (68)       [Yellow on Android]
+#   70044 -> KEY_F11 (87)       [Green on Android]
+#   70045 -> KEY_F12 (88)       [Red on Android]
+#   70068..7006c -> KEY_F13..KEY_F17 (183..187) [App hotkeys; bind in labwc rc.xml]
+#
+# Why only c0041 is remapped:
+#   KEY_SELECT (353, XKB <I361>) has NO keysym in xkb-data 2.42-1 and NO Kodi evdev fallback.
+#   Remapping c0041 -> enter fixes OK/Center in Wayland/LXQt, Chromium, terminals, and Kodi.
+#   (Optional: uncomment to also map Back to Escape or Color/Info keys for desktop-only use.)
 #
 # Install:
 #   sudo install -D -m 644 61-jmsd200a-ble-remote.hwdb /etc/udev/hwdb.d/61-jmsd200a-ble-remote.hwdb
@@ -13,3 +39,5 @@
 evdev:input:b0005v0509p0113*
 evdev:input:b0005v0509p0114*
  KEYBOARD_KEY_c0041=enter
+# KEYBOARD_KEY_70041=info
+# KEYBOARD_KEY_c0224=esc
