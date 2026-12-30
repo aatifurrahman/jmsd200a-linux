@@ -1,17 +1,15 @@
-# Starter systemd hwdb override for JioSTB BLE Remote (Bluetooth SIG ID 0x0509, PID 0x0113 / 0x0114)
-# Ground-truth from Android /system/usr/keylayout/Vendor_0509_Product_0113.kl (0114 is identical).
+# systemd hwdb override for JioSTB BLE Remote (Bluetooth SIG ID 0x0509, PID 0x0113 / 0x0114)
+# Live-verified on JMSD200A (Linux 7.3.9-jmsc200a-b3, BlueZ 5.82, xkb-data 2.42-1, Kodi 22):
+#   evtest on "JIO BLE Remote Keyboard": MSC_SCAN=c0041 -> KEY_SELECT (353)
 #
-# Research findings (xkb-data 2.41 / Kodi master):
-#   - KEY_SELECT (353, XKB <I361>) has NO keysym in xkb-data 2.41 and NO Kodi evdev fallback.
-#     Remapping that one key to `enter` fixes OK/Center on both Wayland/LXQt and Kodi.
-#   - Keep KEY_BACK (158 -> XF86Back) and KEY_HOMEPAGE (172 -> XF86HomePage): Kodi maps both natively;
-#     bind XF86Back / XF86HomePage in labwc rc.xml if desired.
-#   - Do NOT use `keyd` (drops codes > 255 like KEY_SELECT) or `UserspaceHID=persist` (keeps stuck keys alive).
+# Why: KEY_SELECT (353, XKB <I361>) has NO keysym in xkb-data 2.42-1 and NO Kodi evdev fallback.
+# Remapping c0041 -> enter fixes OK/Center in Wayland/LXQt, Chromium, and Kodi.
+# KEY_BACK (158 -> XF86Back) and KEY_HOMEPAGE (172 -> XF86HomePage) are left untouched.
 #
-# INSTALL ONLY AFTER confirming the exact OK button MSC_SCAN on Linux with `sudo evtest`:
+# Install:
 #   sudo install -D -m 644 61-jmsd200a-ble-remote.hwdb /etc/udev/hwdb.d/61-jmsd200a-ble-remote.hwdb
-#   sudo systemd-hwdb update && sudo udevadm trigger /dev/input/eventX
-#
-# evdev:input:b0005v0509p0113*
-# evdev:input:b0005v0509p0114*
-#  KEYBOARD_KEY_<OK_MSC_SCAN_FROM_EVTEST>=enter
+#   sudo systemd-hwdb update && sudo udevadm trigger --subsystem-match=input
+
+evdev:input:b0005v0509p0113*
+evdev:input:b0005v0509p0114*
+ KEYBOARD_KEY_c0041=enter
