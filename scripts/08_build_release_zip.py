@@ -29,13 +29,13 @@ PAYLOAD_FULL = (
     "ao-cec-g12a-sc2.ko",
     "tee-supplicant",
     "optee-client-LICENSE",
-    "jmsc200a-libva-v4l2-request_1.2-1jmsc1_arm64.deb",
+    "jmsc200a-libva-v4l2-request_1.2-5jmsc1_arm64.deb",
 )
 PAYLOAD_LITE = (
     "ao-cec-g12a-sc2.ko",
     "tee-supplicant",
     "optee-client-LICENSE",
-    "jmsc200a-libva-v4l2-request_1.2-1jmsc1_arm64.deb",
+    "jmsc200a-libva-v4l2-request_1.2-5jmsc1_arm64.deb",
 )
 BOOT_IMAGES = (
     "boot-ml-usb-b3.img",

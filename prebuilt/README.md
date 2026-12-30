@@ -12,7 +12,7 @@ All binary files in this directory are excluded from git by `.gitignore`; only t
 | `main-rootfs.tar.gz` | Dumped from `beta3` `rescue.img` payload | Base Debian 13 (trixie) arm64 rootfs |
 | `tee-supplicant` + `optee-client-LICENSE` | Extracted from `beta3` `main-rootfs.tar.gz` | `optee_client 4.5.0` built with **`RPMB_EMU=OFF`** (BSD-2-Clause) |
 | `jmsc200a-env` | Extracted from `beta3` zip | CRC32-verified U-Boot `env` reader/writer |
-| `jmsc200a-libva-v4l2-request_1.2-1jmsc1_arm64.deb` | Built via `scripts/06_build_vaapi_deb.sh` (commit `0a5aa2b3...`) | VA-API stateless decoder driver (`v4l2_request_drv_video.so`, GPL-3.0-or-later) |
+| `jmsc200a-libva-v4l2-request_1.2-5jmsc1_arm64.deb` | Built via `build/build-libva-v4l2-request.sh` (commit `0a5aa2b3...` + patches `0001`–`0005`) | VA-API stateless decoder driver (`v4l2_request_drv_video.so`, GPL-3.0-or-later) |
 
 Verify local copies:
 ```bash
