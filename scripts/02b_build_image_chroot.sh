@@ -252,6 +252,7 @@ install -D -m 644 "$ROOTFS_OVR/media/jmsc200a-firefox-policies.json" "$MNT/etc/f
 install -D -m 644 "$ROOTFS_OVR/media/MEDIA.txt" "$MNT/usr/local/share/doc/jmsc200a/MEDIA.txt"
 install -D -m 644 "$ROOTFS_OVR/desktop/80-jmsc200a-hide-emmc.rules" "$MNT/etc/udev/rules.d/80-jmsc200a-hide-emmc.rules"
 install -D -m 644 "$ROOTFS_OVR/85-jmsd200a-usb-hdd-shutdown.rules" "$MNT/etc/udev/rules.d/85-jmsd200a-usb-hdd-shutdown.rules"
+install -D -m 644 "$ROOTFS_OVR/input/61-jmsd200a-ble-remote.hwdb" "$MNT/etc/udev/hwdb.d/61-jmsd200a-ble-remote.hwdb"
 install -D -m 644 "$ROOTFS_OVR/desktop/50-networkmanager-netdev.rules" "$MNT/etc/polkit-1/rules.d/50-networkmanager-netdev.rules"
 install -D -m 755 "$ROOTFS_OVR/desktop/jmsc200a-hdmi-volume-once.sh" "$MNT/usr/local/bin/jmsc200a-hdmi-volume-once"
 install -D -m 644 "$ROOTFS_OVR/desktop/jmsc200a-labwc.pref" "$MNT/etc/apt/preferences.d/jmsc200a-labwc"
@@ -402,6 +403,7 @@ rm -rf /tmp/extra-debs /tmp/extra-debs-nonfree
 sed -i 's/^# *en_US.UTF-8 UTF-8/en_US.UTF-8 UTF-8/' /etc/locale.gen
 locale-gen en_US.UTF-8
 update-locale LANG=en_US.UTF-8
+command -v systemd-hwdb >/dev/null 2>&1 && systemd-hwdb update || true
 mkdir -p /etc/systemd/journald.conf.d
 cat > /etc/systemd/journald.conf.d/50-jmsd-size.conf <<'JRNL'
 [Journal]
