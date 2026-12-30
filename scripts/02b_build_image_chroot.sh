@@ -252,6 +252,8 @@ install -D -m 644 "$ROOTFS_OVR/media/jmsc200a-firefox-policies.json" "$MNT/etc/f
 install -D -m 644 "$ROOTFS_OVR/media/MEDIA.txt" "$MNT/usr/local/share/doc/jmsc200a/MEDIA.txt"
 install -D -m 644 "$ROOTFS_OVR/desktop/80-jmsc200a-hide-emmc.rules" "$MNT/etc/udev/rules.d/80-jmsc200a-hide-emmc.rules"
 install -D -m 644 "$ROOTFS_OVR/desktop/50-networkmanager-netdev.rules" "$MNT/etc/polkit-1/rules.d/50-networkmanager-netdev.rules"
+install -D -m 755 "$ROOTFS_OVR/desktop/jmsc200a-hdmi-volume-once.sh" "$MNT/usr/local/bin/jmsc200a-hdmi-volume-once"
+install -D -m 644 "$ROOTFS_OVR/desktop/jmsc200a-labwc.pref" "$MNT/etc/apt/preferences.d/jmsc200a-labwc"
 install -D -m 644 "$ROOTFS_OVR/desktop/zram-generator.conf" "$MNT/etc/systemd/zram-generator.conf"
 install -D -m 644 "$ROOTFS_OVR/desktop/90-jmsc200a-zram.conf" "$MNT/etc/sysctl.d/90-jmsc200a-zram.conf"
 install -D -m 644 "$ROOTFS_OVR/desktop/jmsc200a-sleep.conf" "$MNT/etc/systemd/sleep.conf.d/50-jmsc200a.conf"
