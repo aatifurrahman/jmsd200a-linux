@@ -1,4 +1,4 @@
-name: Build Media DEBs (libva, FFmpeg, Kodi 22 - native arm64)
+name: Build Media DEBs (libva, FFmpeg, Kodi 22, Addons - native arm64)
 
 on:
   workflow_dispatch:
@@ -10,18 +10,43 @@ on:
       build_kodi:
         description: "Build Kodi 22 (GBM + v4l2-request + libCEC)"
         type: boolean
-        default: false
+        default: true
+      build_addons:
+        description: "Build Kodi 22 binary addons (requires Kodi 22 installed in chroot)"
+        type: boolean
+        default: true
+      addons:
+        description: "Space-separated Kodi 22 binary addons"
+        type: string
+        default: "pvr.iptvsimple inputstream.adaptive inputstream.ffmpegdirect"
+      kodi_branch:
+        description: "Upstream Kodi addon branch"
+        type: string
+        default: "Piers"
       rebuild_ffmpeg:
         description: "Force rebuild FFmpeg even if cached"
         type: boolean
         default: false
+      ffmpeg_run_id:
+        description: "Optional prior run ID to reuse jmsc200a-ffmpeg-v4l2request-arm64"
+        type: string
+        default: ""
+      kodi_run_id:
+        description: "Optional prior run ID to reuse jmsc200a-kodi-arm64"
+        type: string
+        default: ""
+      release_tag:
+        description: "Optional tag name to publish all .debs as a GitHub Release (blank = artifacts only)"
+        type: string
+        default: ""
 
 jobs:
   build-media-arm64:
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 240
     permissions:
-      contents: read
+      contents: write
+      actions: read
 
     steps:
       - name: Checkout repository
@@ -39,9 +64,6 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y --no-install-recommends \
             debootstrap debian-archive-keyring curl file binutils dpkg-dev xz-utils patch git
-          if ! command -v aarch64-linux-gnu-readelf >/dev/null 2>&1; then
-            sudo ln -sf "$(command -v readelf)" /usr/local/bin/aarch64-linux-gnu-readelf
-          fi
 
       - name: Build jmsc200a-libva-v4l2-request (arm64)
         if: ${{ inputs.build_libva }}
@@ -49,59 +71,131 @@ jobs:
           mkdir -p out/debs
           sudo bash build/build-libva-v4l2-request.sh /var/tmp/jmsd-arm64-chroot out/debs
 
-      - name: Upload libva-v4l2-request .deb immediately
+      - name: Upload libva-v4l2-request .deb separately
         if: ${{ inputs.build_libva }}
         uses: actions/upload-artifact@v4
         with:
           name: jmsc200a-libva-v4l2-request-arm64
           path: out/debs/jmsc200a-libva-v4l2-request_*_arm64.deb
           if-no-files-found: error
-          retention-days: 30
+          retention-days: 90
+
+      - name: Download FFmpeg artifact from prior run
+        if: ${{ inputs.ffmpeg_run_id != '' }}
+        uses: actions/download-artifact@v4
+        with:
+          name: jmsc200a-ffmpeg-v4l2request-arm64
+          run-id: ${{ inputs.ffmpeg_run_id }}
+          github-token: ${{ github.token }}
+          path: out/debs
 
       - name: Restore cached FFmpeg .deb
         id: ffmpeg-cache
-        if: ${{ !inputs.rebuild_ffmpeg }}
+        if: ${{ !inputs.rebuild_ffmpeg && inputs.ffmpeg_run_id == '' }}
         uses: actions/cache@v4
         with:
           path: out/debs/jmsc200a-ffmpeg-v4l2request_*_arm64.deb
           key: ffmpeg-v4l2req-arm64-${{ hashFiles('build/build-ffmpeg-v4l2request.sh', 'build/patches/ffmpeg-v4l2request/*.patch', 'build/lib-arm64-chroot.sh') }}
 
       - name: Build jmsc200a-ffmpeg-v4l2request (arm64)
-        if: ${{ inputs.rebuild_ffmpeg || steps.ffmpeg-cache.outputs.cache-hit != 'true' }}
+        if: ${{ inputs.ffmpeg_run_id == '' && (inputs.rebuild_ffmpeg || steps.ffmpeg-cache.outputs.cache-hit != 'true') }}
         run: |
           mkdir -p out/debs
           sudo JOBS="$(nproc)" bash build/build-ffmpeg-v4l2request.sh /var/tmp/jmsd-arm64-chroot out/debs
 
-      - name: Upload FFmpeg .deb immediately
+      - name: Upload FFmpeg .deb separately
         uses: actions/upload-artifact@v4
         with:
           name: jmsc200a-ffmpeg-v4l2request-arm64
           path: out/debs/jmsc200a-ffmpeg-v4l2request_*_arm64.deb
           if-no-files-found: error
-          retention-days: 30
+          retention-days: 90
 
-      - name: Seed build chroot with cached FFmpeg (when skipped rebuild)
-        if: ${{ inputs.build_kodi && !inputs.rebuild_ffmpeg && steps.ffmpeg-cache.outputs.cache-hit == 'true' }}
+      - name: Download Kodi artifact from prior run
+        if: ${{ inputs.kodi_run_id != '' }}
+        uses: actions/download-artifact@v4
+        with:
+          name: jmsc200a-kodi-arm64
+          run-id: ${{ inputs.kodi_run_id }}
+          github-token: ${{ github.token }}
+          path: out/debs
+
+      - name: Seed build chroot with FFmpeg (when reusing cached/prior FFmpeg)
+        if: ${{ (inputs.build_kodi || inputs.build_addons) && (inputs.ffmpeg_run_id != '' || steps.ffmpeg-cache.outputs.cache-hit == 'true') }}
         run: |
-          sudo bash -c 'set -euo pipefail; source build/lib-arm64-chroot.sh; ac_ensure /var/tmp/jmsd-arm64-chroot; cp out/debs/jmsc200a-ffmpeg-v4l2request_*_arm64.deb /var/tmp/jmsd-arm64-chroot/tmp/; ac_run /var/tmp/jmsd-arm64-chroot sh -c "dpkg -i /tmp/jmsc200a-ffmpeg-v4l2request_*_arm64.deb || apt-get install -y -f; rm -f /tmp/jmsc200a-ffmpeg-v4l2request_*_arm64.deb"; ac_umount /var/tmp/jmsd-arm64-chroot'
+          sudo bash -c 'set -euo pipefail
+            source build/lib-arm64-chroot.sh
+            ac_ensure /var/tmp/jmsd-arm64-chroot
+            cp out/debs/jmsc200a-ffmpeg-v4l2request_*_arm64.deb /var/tmp/jmsd-arm64-chroot/tmp/
+            ac_run /var/tmp/jmsd-arm64-chroot sh -c "dpkg -i /tmp/jmsc200a-ffmpeg-v4l2request_*_arm64.deb || apt-get install -y --no-install-recommends -f; rm -f /tmp/jmsc200a-ffmpeg-v4l2request_*_arm64.deb"
+            ac_umount /var/tmp/jmsd-arm64-chroot'
 
       - name: Build jmsc200a-kodi 22 (arm64)
-        if: ${{ inputs.build_kodi }}
+        if: ${{ inputs.build_kodi && inputs.kodi_run_id == '' }}
         run: |
           sudo JOBS="$(nproc)" bash build/build-kodi.sh /var/tmp/jmsd-arm64-chroot out/debs
 
-      - name: Generate SHA256SUMS and upload Kodi .deb
-        if: ${{ inputs.build_kodi }}
-        run: |
-          (cd out/debs && sha256sum *.deb > SHA256SUMS && cat SHA256SUMS)
-
-      - name: Upload Kodi .deb artifact
-        if: ${{ inputs.build_kodi }}
+      - name: Upload Kodi .deb separately
+        if: ${{ inputs.build_kodi || inputs.kodi_run_id != '' }}
         uses: actions/upload-artifact@v4
         with:
           name: jmsc200a-kodi-arm64
-          path: |
-            out/debs/jmsc200a-kodi_*_arm64.deb
-            out/debs/SHA256SUMS
+          path: out/debs/jmsc200a-kodi_*_arm64.deb
           if-no-files-found: error
-          retention-days: 30
+          retention-days: 90
+
+      - name: Ensure Kodi 22 headers installed in chroot for addons
+        if: ${{ inputs.build_addons && (inputs.build_kodi || inputs.kodi_run_id != '') }}
+        run: |
+          sudo bash -c 'set -euo pipefail
+            source build/lib-arm64-chroot.sh
+            ac_ensure /var/tmp/jmsd-arm64-chroot
+            cp out/debs/jmsc200a-kodi_*_arm64.deb /var/tmp/jmsd-arm64-chroot/tmp/
+            ac_run /var/tmp/jmsd-arm64-chroot sh -c "dpkg -i /tmp/jmsc200a-kodi_*_arm64.deb || apt-get install -y --no-install-recommends -f; rm -f /tmp/jmsc200a-kodi_*_arm64.deb"
+            ac_umount /var/tmp/jmsd-arm64-chroot'
+
+      - name: Build Kodi 22 binary addons (arm64)
+        if: ${{ inputs.build_addons && (inputs.build_kodi || inputs.kodi_run_id != '') }}
+        env:
+          ADDONS: ${{ inputs.addons }}
+          KODI_ADDON_BRANCH: ${{ inputs.kodi_branch }}
+        run: |
+          # shellcheck disable=SC2086
+          sudo JOBS="$(nproc)" KODI_ADDON_BRANCH="$KODI_ADDON_BRANCH" \
+            bash build/build-kodi-addons.sh /var/tmp/jmsd-arm64-chroot out/debs $ADDONS
+
+      - name: Upload Kodi 22 addons .deb separately
+        if: ${{ inputs.build_addons && (inputs.build_kodi || inputs.kodi_run_id != '') }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: jmsc200a-kodi-addons-arm64
+          path: out/debs/jmsc200a-kodi-addons_*_arm64.deb
+          if-no-files-found: error
+          retention-days: 90
+
+      - name: Generate SHA256SUMS and upload separately
+        run: |
+          (cd out/debs && sha256sum *.deb > SHA256SUMS && cat SHA256SUMS)
+
+      - name: Upload SHA256SUMS artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: jmsc200a-media-checksums
+          path: out/debs/SHA256SUMS
+          if-no-files-found: error
+          retention-days: 90
+
+      - name: Optionally attach .debs to a GitHub Release tag
+        if: ${{ inputs.release_tag != '' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.release_tag }}
+        run: |
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" out/debs/*.deb out/debs/SHA256SUMS --clobber
+          else
+            gh release create "$TAG" out/debs/*.deb out/debs/SHA256SUMS \
+              --title "JMSD200A Media DEBs ($TAG)" \
+              --notes "Built manually via workflow_dispatch (native arm64): libva, FFmpeg, Kodi 22, and Kodi 22 binary addons." \
+              --prerelease
+          fi
