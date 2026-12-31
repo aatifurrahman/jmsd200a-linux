@@ -1,0 +1,3 @@
+# Prevent RTL8822CS UART H5 (hci_uart_h5 / serial0-0) from autosuspending after
+# 6 s idle, which can cause -110 (-ETIMEDOUT) HCI TX timeouts on wake.
+ACTION=="add|bind", SUBSYSTEM=="serial", DRIVERS=="hci_uart_h5", ATTR{power/control}="on"

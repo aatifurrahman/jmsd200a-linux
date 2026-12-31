@@ -133,8 +133,9 @@ Offsets and sizes verbatim from `DMESG-ML` on `JMSD200A` (in KiB; `ro` = read-on
 
 ## 5. Current Linux State (Live-Verified)
 
-- **Repository:** `jmsd200a-linux` (GPL-2.0-only, independent, secret-scanned, no proprietary FW committed) @ commit **`86c438f`** (branch `main`).
-- **Kernel:** **`7.3.9-jmsc200a-b3`** (upstream `linux-amlogic-sc2` tag `sc2-v7.3.9-v6.0`, commit `f071cbe4f` + `JMSD200A` DTS branch `jmsd200a-v7.3.9-b3` @ `05ddaf5d2`).
+- **Repository:** `jmsd200a-linux` (GPL-2.0-only, independent, secret-scanned, no proprietary FW committed) — branch `main` (includes `beta3.1` media/desktop imports, MMC timeout patch `0005`, `0509:0113` BLE remote fix, and desktop-mode `jmsd200a-webremote.py`).
+- **Kernel:** **`7.3.9-jmsc200a-b3`** (upstream `linux-amlogic-sc2` tag `sc2-v7.3.9-v6.0`, commit `f071cbe4f` + `JMSD200A` DTS branch `jmsd200a-v7.3.9-b3` @ `05ddaf5d2`; `patches/kernel/0005` backports `sc2-v7.3.9-v6.1` MMC request timeout `ea84c2e1c`).
+  - The remaining 3 `sc2-v7.3.9-v6.1` commits (`bf789bfdb`, `218d2a2c8`, `c66b5d0ec`) are eMMC-HS400-only and are intentionally not needed while `JMSD200A` stays on `HS200` + USB 3.0 rootfs.
   - `initrd-usb` embeds 5 zero-dep modules: `phy-meson-g12a-usb2.ko`, `phy-meson-g12a-usb3-pcie.ko`, `dwc3.ko`, `dwc3-meson-g12a.ko`, **`uas.ko`**.
   - Built-in verified: `CONFIG_BLK_DEV_SD=y`, `usb_storage` + `usb-storage.quirks` support.
 - **Rootfs Storage (USB 3.0 HDD):** Seagate Expansion (`0bc2:2312`, `5000M` SuperSpeed):
@@ -149,11 +150,11 @@ Offsets and sizes verbatim from `DMESG-ML` on `JMSD200A` (in KiB; `ro` = read-on
   - Low-RAM tuning: **`471 MiB` used / `1.4 GiB` available** idle; `zram` (`zstd`, `50%` = `948 MiB`), `vm.swappiness=100`, `vm.page-cluster=0`, **`earlyoom`** (protects `init|systemd|sshd|labwc|Xwayland|lightdm|pipewire|wireplumber`), **`rtkit`**, **`udisks2` + `gvfs`**, `journald` `SystemMaxUse=50M`, **`0` failed systemd units**
 - **Audio & Wireless:**
   - PipeWire + WirePlumber (`output:hdmi-stereo`), **zero `RTKit` errors**, `jmsd200a-audio.service` (`Before=display-manager.service`)
-  - Bluetooth `hci0` `UP RUNNING` (`errors:0`), BlueZ5 codecs + **`jmsc200a-pipewire-bt-aac 1.4.2-1jmsc1`** (`libfdk-aac2t64 2.0.3-1`, non-free runtime dep — excluded from redistributable release zip)
+  - Bluetooth `hci0` `UP RUNNING` (`errors:0`), BlueZ5 codecs + **`jmsc200a-pipewire-bt-aac 1.4.2-1jmsc2`** (`libfdk-aac2t64 2.0.3-1`, non-free runtime dep — excluded from redistributable release zip). **BLE remote `0509:0113` fix:** replace only `/lib/firmware/rtl_bt/rtl8822cs_fw.bin` with Debian `firmware-realtek 20250410-2` (`0xb5d66dcb`) while preserving the unit's 84-byte `rtl8822cs_config.bin` (see [BLE_REMOTE_RESEARCH_HANDOFF.md](BLE_REMOTE_RESEARCH_HANDOFF.md)).
   - Wi-Fi `rtw88_8822cs` (`fw 9.9.15`, WOW `9.9.4`, `disable_lps_deep=y`), live scan verified 2.4 GHz (`260 Mbit/s`) & 5 GHz (`540 Mbit/s`) @ 100% signal (force `wpa-psk` on mixed WPA2/WPA3 APs)
 - **Hardware Media / VDEC (Live-Verified Benchmarks — 1080p24 BBB, 720 frames / 30 s, AAC 6ch 48 kHz):**
-  - `jmsc200a-libva-v4l2-request 1.2-1jmsc1`: `vainfo` (`LIBVA_DRIVER_NAME=v4l2_request`) reports `MPEG2`, `H264`, `HEVC`/`HEVC10`, `VP9`/`VP9-2`, `AV1`
-  - **Private FFmpeg `armsoc-9.0.2` (`jmsc200a-ffmpeg-v4l2request` in `/opt/jmsc200a-media`, `-hwaccel v4l2request`):** **`4.99s` (`144 fps`, `6.0x` realtime)**
+  - `jmsc200a-libva-v4l2-request 1.2-5jmsc1` (declines AV1/VP9 on `aml-vdec-drv` so players cleanly use software fallback for those codecs while keeping H.264/HEVC/MPEG-2 HW accel)
+  - **Private FFmpeg `armsoc-9.0.2` (`jmsc200a-ffmpeg-v4l2request ...-5jmsc1` in `/opt/jmsc200a-media`, `-hwaccel v4l2request`):** **`4.99s` (`144 fps`, `6.0x` realtime)** *(measured on `-1jmsc1`; `-5jmsc1` adds AV1/VP9 hwaccel decline patches)*
   - **GStreamer `v4l2slh264dec` (`jmsc200a-gst-v4l2codecs-fix` w/ `dpkg-divert`):** **`5.32s` (`135 fps`, `5.6x` realtime)**
   - **`mpv --hwdec=vaapi` (`opengl-glfinish=yes`):** `Using hardware decoding (vaapi)`, `AO: [pipewire] 48000Hz 5.1 6ch floatp`, `VO: [gpu] 1920x1080 vaapi[nv12]` — verified on **both X11 and Wayland (`labwc`)**, **zero Panfrost GPU faults**
 
@@ -161,17 +162,20 @@ Offsets and sizes verbatim from `DMESG-ML` on `JMSD200A` (in KiB; `ro` = read-on
 | Artifact | SHA-256 |
 | --- | --- |
 | `boot-ml-usb-b3.img` | `5ff3023508aab9aa6cb7fee49eeb630cc1edaabacf03e9291852edeec7008444` |
-| `jmsd200a-b3-hs200.dtb` | `757e1997c7e5dd0f5068d8284aa5519542f1bf8a3db124951bc7f7902debc403` |
+| `jmsd200a-b3-hs200.dtb` | `55eeb77ff6dfa391bdab3cdffd318a800bcb3cbe94226940d3f97ed6769cd294` |
+| `ao-cec-g12a-sc2.ko` | `2e881414d23515d79dd55ffa3e45e0034a0ed003b185e0eac6159664717bd329` |
 | `modules-7.3.9-jmsc200a-b3.tar.gz` | `2c677540f178b79445bc5e6192e02c5fe7e7431922f25778513b78c7f995449f` |
 | `main-rootfs.tar.gz` | `1f990d1effa4d5ca4c5635a6a75324c7cb3dd71af79b0beb66024cb4ab9414a6` |
 | `tee-supplicant` (`RPMB_EMU=OFF`) | `84be080cd2a1b7d8ec9e75c18b2fa6832be893ced74fb790f8281a0a0c7da886` |
 | `jmsc200a-env` | `782eda535c843648ae990dd3e6f2d768224a86f3e00296bc5dd8af5e099fed0e` |
-| `jmsc200a-libva-v4l2-request_1.2-1jmsc1_arm64.deb` | `fe57f9b71872b827765acbb5b5ff0dcf233bd1db616c69a96635539509347b10` |
-| `jmsc200a-ffmpeg-v4l2request_9.0.2+armsocad8c2e3-1jmsc1_arm64.deb` | `191dc95409dcb6ee7850278628f7865395ba0fc519bc8817cdb43ef91c0618f3` |
+| `jmsc200a-libva-v4l2-request_1.2-5jmsc1_arm64.deb` | `b035c3930e124a08d3054308537d1d2c96b0ca2d5ab6d6ce10f4316166260b46` |
+| `jmsc200a-ffmpeg-v4l2request_9.0.2+armsocad8c2e3-5jmsc1_arm64.deb` | `6d1d7da03831fc35a0877a6380d34906fa167401f32fb57e7875f4e9bc4edae8` |
+| `jmsc200a-kodi_22.0~rc2-1jmsc1_arm64.deb` | `776f3918368c7f1cb5defc1c5c4d5d0dd30453c2ce1501f4603c6719b22a3c1d` |
 | `jmsc200a-gst-v4l2codecs-fix_1.26.2-3+deb13u4+jmsc1_arm64.deb` | `70d25b1a229cf74ed0c9c0a3623bf583a737e6673fd03ad53821e6de4aaacd38` |
 | `jmsc200a-lxqt-wayland-session_0.1.1-1jmsc1_all.deb` | `b06f931d551a7fa4af409a8716c777bac3e08786949c2902f517a157eddec2d7` |
-| `jmsc200a-pipewire-bt-aac_1.4.2-1jmsc1_arm64.deb` *(non-free dep)* | `372d9134e2ed573ede64464c7913fb9b2dcdbf90135e85904fb69b68569e975e` |
-| `jmsd200a-linux-0.1.0-jmsd1.zip` (`169.9 MiB`, 88 files, free) | `6f4dc833bb468990f76ce845f161f8c828b37bd0c42abeed940af0cb5c830fd5` |
+| `jmsc200a-pipewire-bt-aac_1.4.2-1jmsc2_arm64.deb` *(non-free dep)* | `9914dfb0001284b77e496ec98c77013cfc7b06bed04cb1ea8cc41f3cb6342f2e` |
+| `jmsd200a-media-debs-arm64.zip` (`ffmpeg -5jmsc1` + `kodi 22`) | `3dc97b488daeb500e1fc047962ed3b581042057bc6cf0ade314e8b701429a0aa` |
+| `jmsd200a-linux-0.1.0-jmsd1.zip` *(built earlier, 169.9 MiB)* | `6f4dc833bb468990f76ce845f161f8c828b37bd0c42abeed940af0cb5c830fd5` |
 
 ---
 
@@ -200,7 +204,6 @@ Offsets and sizes verbatim from `DMESG-ML` on `JMSD200A` (in KiB; `ro` = read-on
 - **Mainline `torvalds/linux` rebase:** Track patch groups in `docs/MAINLINE_KERNEL_ROADMAP.md` (SC2 `tohdmitx`, `sc2-cpufreq` + DSU, `s4-pll` GP0, `a4` pinctrl, `aml-vdec-drv` + OP-TEE, `meson-drm`, USB3 PHY, `rtw88_8822cs`).
 - **Generic `ophub/amlogic-s9xxx-armbian` comparison:** No preconfigured `jmsd200a` DTB exists in `ophub`; generic SC2 DTBs lack HDMI audio, `v4l2-request` VDEC, `HS200` `BJTD4R` quirk, and `JMSD200A` LED polarities. Only worth consulting for `meson-sc2` patch diffs (e.g. CEC) or userspace tooling.
 - **Kodi 22 (`build/build-kodi.sh`):** 5–8 h under x86_64 QEMU (~40 min native on 8-core arm64 VM/CI).
-- **Remaining live checks:** 1080p HEVC / VP9 / AV1 live playback, Bluetooth headphone A2DP/AAC playback, Wi-Fi AP association, IR remote keymaps (`rc0` tables `0xfb04`/`0xfe01`/`0xbd02`, `CONFIG_LIRC` unset), and Jio BLE remote (`VID:0x1d5a PID:0xc081/c082`, see [INPUT_REMOTE_PLAN.md](INPUT_REMOTE_PLAN.md)).
-- **Input & remote plan:** [INPUT_REMOTE_PLAN.md](INPUT_REMOTE_PLAN.md) includes exact stock Android keylayout/IR dumps, lightweight `/dev/uinput` phone web remote (`rootfs/input/jmsd200a-webremote.py`), `wvkbd` OSK setup, starter `hwdb` remap, and an external web-research prompt.
-- **Upstream `beta4` items:** `cpuidle` / suspend-resume, Mesa `26.3` (removes `opengl-glfinish=yes` workaround).
-- **Image refresh note:** `scripts/02b_build_image_chroot.sh` was updated *after* the current `jmsd-root-b3.img` was flashed (`papirus-icon-theme`, `qt6-svg-plugins`, `wlr-randr`, `wdisplays`, `rtkit`, `earlyoom`, `udisks2`, `gvfs`, zram/journald tuning, `compositor=labwc`). The live HDD already has all of them.
+- **Remaining live checks:** 1080p HEVC / VP9 / AV1 software-fallback live playback, Bluetooth headphone A2DP/AAC playback, Wi-Fi AP association, IR remote keymaps (`rc0` tables `0xfb04`/`0xfe01`/`0xbd02` in `rootfs/input/jmsd200a.toml`, `CONFIG_LIRC` unset).
+- **BLE remote (`0509:0113` / `0509:0114`) — SOLVED & LIVE-VERIFIED:** Fixed by `rootfs/input/61-jmsd200a-ble-remote.hwdb` (`c0041` → `enter`) and Debian `firmware-realtek 20250410-2` `rtl8822cs_fw.bin` (`0xb5d66dcb`, keeping the unit's 84-byte `rtl8822cs_config.bin`). See [BLE_REMOTE_RESEARCH_HANDOFF.md](BLE_REMOTE_RESEARCH_HANDOFF.md) and [INPUT_REMOTE_PLAN.md](INPUT_REMOTE_PLAN.md).
+- **Image builder note:** `scripts/02b_build_image_chroot.sh` wires all `rootfs/desktop/`, `rootfs/media/`, and `rootfs/input/` overlays (keeping LightDM as default display manager, `greetd` helpers dormant unless enabled, and `jmsd200a-webremote.service` opt-in).

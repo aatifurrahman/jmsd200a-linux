@@ -15,16 +15,24 @@ export LIBVA_DRIVER_NAME=v4l2_request
 # IEC958 channel status set). PipeWire, if running for this user, releases the
 # HDMI device when it is idle (suspend after a few seconds).
 # Kodi's own crash restart loop (kodi-standalone) without a desktop around it
+# Gently wake the TV over HDMI-CEC if /dev/cec0 is available (non-fatal)
+if [ -c /dev/cec0 ] && command -v cec-ctl >/dev/null 2>&1; then
+	cec-ctl -d0 --to 0 --image-view-on >/dev/null 2>&1 || true
+fi
 for k in /opt/jmsc200a-media/bin/kodi-standalone /usr/bin/kodi-standalone; do
 	if [ -x "$k" ]; then
 		rc=0
 		"$k" --windowing=gbm --audio-backend=alsa "$@" || rc=$?
-		# back to the desktop (greetd restart ends this session within seconds);
-		# if that is not allowed, the session ends and the login screen appears
-		if [ ! -e /etc/jmsc200a/no-autologin ] &&
-			systemctl start --no-block jmsc200a-switch-session@lxqt.service 2>/dev/null; then
-			sleep 30
-		fi
+		# back to the desktop when running under greetd (else exit cleanly to LightDM)
+		dm=$(readlink /etc/systemd/system/display-manager.service 2>/dev/null || true)
+		case "$dm" in
+		*greetd*)
+			if [ ! -e /etc/jmsc200a/no-autologin ] &&
+				systemctl start --no-block jmsc200a-switch-session@lxqt.service 2>/dev/null; then
+				sleep 30
+			fi
+			;;
+		esac
 		exit "$rc"
 	fi
 done

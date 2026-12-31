@@ -14,4 +14,5 @@
     <setting id="audiooutput.channels">1</setting>
     <setting id="videoplayer.useprimedecoder">true</setting>
     <setting id="videoplayer.useprimerenderer">1</setting>
+    <setting id="videoplayer.adjustrefreshrate">2</setting>
 </settings>

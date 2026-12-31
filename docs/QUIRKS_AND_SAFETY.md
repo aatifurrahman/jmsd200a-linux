@@ -44,3 +44,20 @@ Every trap encountered during bring-up and how it is permanently handled in this
     - Revert to Xorg at any time: set `user-session=lxqt` and run `sudo systemctl restart lightdm`.
 15. **`vainfo` over non-interactive SSH:**
     - `/etc/environment.d/50-jmsc200a-vaapi.conf` sets `LIBVA_DRIVER_NAME=v4l2_request` for desktop/user sessions. Over plain SSH, pass `LIBVA_DRIVER_NAME=v4l2_request vainfo --display drm --device /dev/dri/renderD128`.
+16. **LXQt Wayland (`labwc`) taskbar disappearing / UI glitching:**
+    - Root causes on custom server-based images:
+      - Using Debian stock `Mesa 26.1.6-1~bpo13+1` + stock `labwc 0.8.3-1` instead of upstream Desktop's patched **`Mesa 26.1.6-1~bpo13+1jmsc1`** (Panfrost exit fix) + **`labwc 0.8.3-1jmsc2`** (focus fixes).
+      - Incomplete Wayland package set (`--no-install-recommends lxqt-core` missing `qt6-wayland`, `xdg-desktop-portal-lxqt`, `xdg-desktop-portal-wlr`, `lxqt-qtplugin`, `lxqt-policykit`, `lxqt-notificationd`, `kanshi`, `wlopm`).
+      - Having `window_manager=openbox` in `session.conf`, keeping `desktopswitch`/`showdesktop`/`tray` in `panel.conf`, or launching bare `swaybg` + racing `wlr-randr` in `labwc/autostart` instead of `jmsc200a-lxqt-desktop`.
+      - Installing `jmsc200a-labwc.pref` when stock Debian `labwc 0.8.3-1` is installed pins it to priority `50`.
+    - **Permanent fix:** build from upstream's `beta3.1` Desktop ZIP (`./install.sh --build-artifacts`, then `./install.sh --build-image`), which automatically selects `prebuilt` mode in `scripts/02b_build_image_chroot.sh` (or use the updated full package set + cleaned `panel.conf`/`rc.xml` in `full` mode).
+17. **Mi TV EDID flips preferred mode to `1360x768` on re-login:**
+    - `XMD Mi Tv` occasionally promotes `1360x768` over `1920x1080` after logout/re-login.
+    - **Fix:** install `rootfs/desktop/kanshi-1080p.conf` as `~/.config/kanshi/config` (or pass `--kanshi-1080p` to `install.sh --build-image`). `labwc-autostart` starts `kanshi` automatically without racing `lxqt-panel`.
+18. **`nm-tray` "Edit connection" fails (`xterm: FailedToStart`):**
+    - `nm-tray 0.5.1` hardcodes `xterm -e nmtui-edit`. `02b_build_image_chroot.sh` now installs `nm-connection-editor`, `wvkbd`, and a tiny `/usr/local/bin/xterm` → `qterminal` shim.
+19. **First-boot `jmsc200a-vendorfw.service` targets LP slot 0 only:**
+    - Upstream's unit calls `/usr/local/sbin/jmsc200a-vendorfw` (fails on `JMSD200A`'s `vendor_b` in LP slot 1). `rootfs/50-jmsd200a-vendorfw.conf` overrides `ExecStart=` to call `/usr/local/sbin/jmsd200a-vendorfw --super /dev/super` automatically before `tee-supplicant` and `jmsc200a-vdec`.
+20. **`RTL8822CS` BT (`hci_uart_h5` / `serial0-0`) `-110` TX timeouts after idle:**
+    - `serial0-0` defaults to `power/control=auto` (`autosuspend_delay_ms=6000`), causing `-110` timeouts on `0x0c52`/`0x0c24`/`0x2005`/`0x2041` and stuck `InProgress` scans.
+    - **Fix:** `rootfs/86-jmsd200a-bt-no-suspend.rules` sets `ATTR{power/control}="on"` for `hci_uart_h5`.

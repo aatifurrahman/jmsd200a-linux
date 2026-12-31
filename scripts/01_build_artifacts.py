@@ -292,13 +292,32 @@ def build_usb_boot_img(
 def main() -> None:
     ap = argparse.ArgumentParser(description="Build JMSD200A beta3 USB dual-boot artifacts")
     ap.add_argument("--images-repo", type=pathlib.Path, default=pathlib.Path("../linux-amlogic-sc2-images"))
-    ap.add_argument("--zip", type=pathlib.Path, default=None, help="Path to jmsc200a-linux-0.1.0-beta3.zip")
+    ap.add_argument("--zip", type=pathlib.Path, default=None, help="Path to jmsc200a-linux[-desktop]-0.1.0-beta3[.1].zip")
+    ap.add_argument("--desktop", action="store_true", help="Prefer upstream beta3.1 Desktop ZIP (Mesa jmsc1, labwc jmsc2, Kodi 22, greetd)")
+    ap.add_argument("--no-cec-dtb", action="store_true", help="Do not substitute CEC-enabled prebuilt/jmsd200a-b3-hs200.dtb")
     ap.add_argument("--kernel-dir", type=pathlib.Path, default=pathlib.Path("../linux-amlogic-sc2"))
     ap.add_argument("--dts", default="arch/arm64/boot/dts/amlogic/meson-sc2-s905x4-jio-jmsd200a.dts")
     ap.add_argument("--out", type=pathlib.Path, default=pathlib.Path("out"))
     args = ap.parse_args()
 
-    zip_path = args.zip or (args.images_repo / "jmsc200a-linux-0.1.0-beta3.zip")
+    if args.zip:
+        zip_path = args.zip
+    else:
+        candidates = (
+            [
+                args.images_repo / "zips" / "3.1" / "jmsc200a-linux-desktop-0.1.0-beta3.1.zip",
+                args.images_repo / "jmsc200a-linux-desktop-0.1.0-beta3.1.zip",
+            ]
+            if args.desktop
+            else [
+                args.images_repo / "zips" / "3.1" / "jmsc200a-linux-desktop-0.1.0-beta3.1.zip",
+                args.images_repo / "zips" / "3.1" / "jmsc200a-linux-0.1.0-beta3.1.zip",
+                args.images_repo / "zips" / "jmsc200a-linux-0.1.0-beta3.zip",
+                args.images_repo / "jmsc200a-linux-0.1.0-beta3.zip",
+            ]
+        )
+        zip_path = next((c for c in candidates if c.is_file()), candidates[0])
+    print(f"Using upstream ZIP: {zip_path}")
     local_mkboot = pathlib.Path(__file__).resolve().parent.parent / "tools" / "mkbootv2.py"
     mkbootv2 = local_mkboot if local_mkboot.is_file() else (args.images_repo / "build" / "mkbootv2.py")
     for req in ("debugfs", "cpp", "dtc"):
@@ -363,7 +382,13 @@ def main() -> None:
             os.chmod(args.out / "tee-supplicant", 0o755)
             (args.out / "optee-client-LICENSE").write_bytes(tee_lic)
 
-            build_dtb(args.kernel_dir, args.dts, args.out / "jmsd200a-b3-hs200.dtb")
+            prebuilt_cec_dtb = pathlib.Path(__file__).resolve().parent.parent / "prebuilt" / "jmsd200a-b3-hs200.dtb"
+            dts_text = (args.kernel_dir / args.dts).read_text() if (args.kernel_dir / args.dts).is_file() else ""
+            if not args.no_cec_dtb and prebuilt_cec_dtb.is_file() and "fe044000" not in dts_text and "aocec" not in dts_text:
+                shutil.copy2(prebuilt_cec_dtb, args.out / "jmsd200a-b3-hs200.dtb")
+                print(f"Copied CEC-enabled DTB: {prebuilt_cec_dtb} -> {args.out / 'jmsd200a-b3-hs200.dtb'}")
+            else:
+                build_dtb(args.kernel_dir, args.dts, args.out / "jmsd200a-b3-hs200.dtb")
             build_usb_boot_img(td_p / "boot-ml.img", args.out / mod_name, mkbootv2, args.out / "boot-ml-usb-b3.img")
 
     # Write SHA256SUMS manifest

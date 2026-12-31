@@ -10,10 +10,10 @@ Independent, GPL-2.0-only repository consolidating the **non-proprietary** Debia
 | Path | Contents |
 | --- | --- |
 | [dts/](dts/) | Extracted `meson-sc2-s905x4-jio-jmsd200a.dts` (`HS200`-only, `gpio-leds`, `amlogic,sc2-tohdmitx`, `usb3_pcie_phy`, `optee`, `s4-vdec`, `100–2004 MHz` OPPs) |
-| [patches/kernel/](patches/kernel/) | `git format-patch` delta vs `sc2-v7.3.9-v6.0` (`f071cbe4f..05ddaf5d2`) for rebasing cleanly onto upstream or Linus' `torvalds/linux` |
-| [prebuilt/](prebuilt/) | Gitignored local imports of verified non-proprietary `beta3` boot/VA-API binaries (tracked: `README.md` + `SHA256SUMS`) |
-| [rootfs/](rootfs/) | Live-verified `JMSD200A` configs + optional `beta3` imports: HDMI audio (`#!/bin/sh` + `jmsd200a-audio.service`), PipeWire passthrough, BT LDAC/SBC-XQ, `cpufreq 20ms`, opt-in `2.1 GHz` boost, `jmsd:*:power` LED hook, Xorg `DPMS` off, `rtw88`, Mesa `26.x` pin, VA-API env, real-RPMB `tee-supplicant`, slot-aware `jmsd200a-vendorfw.py`, USB OTG gadget mode (`jmsc200a-usb-mode`), diagnostics (`jmsc200a-debug`), optional `media/` (Firefox RDD, Kodi, `MEDIA.txt`), optional `desktop/` (`labwc` + `greetd`), browser/Widevine/BT-AAC helpers |
-| [build/](build/) | Upstream `beta3` `.deb` builders (with Ubuntu 26.04 `qemu-binfmt.sh` shim): GStreamer 1080p HEVC fix (`patches/gst/`), Kodi 22, FFmpeg `v4l2-request`, PipeWire BT AAC, LXQt Wayland session |
+| [patches/kernel/](patches/kernel/) | `git format-patch` delta vs `sc2-v7.3.9-v6.0` (`0001`–`0002` DTS `HS200`, `0003`–`0004` HDMI-CEC, `0005` `sc2-v7.3.9-v6.1` MMC request timeout) |
+| [prebuilt/](prebuilt/) | Gitignored local imports of verified non-proprietary `beta3`/`beta3.1` boot/VA-API binaries (tracked: `README.md` + `SHA256SUMS`; `libva-v4l2-request 1.2-5jmsc1`) |
+| [rootfs/](rootfs/) | Live-verified `JMSD200A` configs + `beta3.1` imports (all wired in `scripts/02b_build_image_chroot.sh`): HDMI audio (`#!/bin/sh` + `jmsd200a-audio.service`), PipeWire passthrough, BT LDAC/SBC-XQ, `cpufreq 20ms`, opt-in `2.1 GHz` boost, `jmsd:*:power` LED hook, USB HDD `manage_shutdown=1`, Xorg `DPMS` off, `rtw88`, Mesa `26.x` pin, VA-API env, real-RPMB `tee-supplicant`, slot-aware `jmsd200a-vendorfw.py`, USB OTG gadget mode (`jmsc200a-usb-mode`), diagnostics (`jmsc200a-debug`), `media/` (Firefox RDD, `gst-av1`, Kodi session/menu, `mpv.conf`, `MEDIA.txt`), `desktop/` (`labwc` pin/keybinds, `zram`, `sleep`, `polkit`, session switch & dormant `greetd` helpers), `input/` (`0509:0113` BLE `hwdb`, NEC IR `jmsd200a.toml`, opt-in `jmsd200a-webremote.{py,service}`), browser/Widevine/BT-AAC helpers |
+| [build/](build/) | Upstream `beta3`/`beta3.1` `.deb` builders (with Ubuntu 26.04 `qemu-binfmt.sh` shim): `libva-v4l2-request` (`1.2-5jmsc1`), FFmpeg `v4l2-request` (`-5jmsc1`), GStreamer 1080p HEVC fix (`patches/gst/`), Kodi 22, PipeWire BT AAC (`1.4.2-1jmsc2`), LXQt Wayland session |
 | [scripts/](scripts/) | End-to-end pipeline: OEM induction (`00`), artifact build (`01`), direct USB populate (`02`), QEMU `aarch64` chroot image builder (`02b`), safe inactive-slot flasher (`03`), standalone Option B launcher (`04`), in-STB setup (`05`), Ubuntu 26.04 VA-API `.deb` builder (`06`), kernel-from-source helper (`07`), release zip builder (`08`), `opt_cpu_boost.sh` |
 | [tools/mkbootv2.py](tools/mkbootv2.py) | Standalone `ANDROID! v2` boot image & `cpio.gz` packer |
 | [docs/](docs/) | [HARDWARE_MATRIX.md](docs/HARDWARE_MATRIX.md), [QUIRKS_AND_SAFETY.md](docs/QUIRKS_AND_SAFETY.md), [MAINLINE_KERNEL_ROADMAP.md](docs/MAINLINE_KERNEL_ROADMAP.md) |
@@ -66,16 +66,31 @@ vainfo
 
 ---
 
-## Unified Installer & Release Zip Builder
+## Unified Guided Installer (`./install.sh`)
 
-Use [install.sh](install.sh) from either this repo or an unpacked release zip:
+Run [install.sh](install.sh) with **no arguments** for the interactive menu, or run the full `beta3.1` Desktop pipeline directly (recommended — avoids the LXQt Wayland taskbar glitches caused by incomplete `lxqt-core` / unpatched `Mesa` + `labwc`):
+
 ```bash
-./install.sh --verify                              # check SHA256SUMS
-./install.sh --check --stb-ip <STB_IP>             # read-only pre-flight check (box/check.sh)
-./install.sh --backup --stb-ip <STB_IP> --out ./bk # double-SHA-256 backup + pull
-./install.sh --dmesg --stb-ip <STB_IP>             # read DMESG-ML (+56M) & crumb (+60M)
+# 1. Extract verified beta3.1 Desktop artifacts (Mesa jmsc1, labwc jmsc2, Kodi 22, greetd, FW 0xb5d66dcb)
+./install.sh --build-artifacts
+
+# 2. Build ready-to-flash Debian 13 USB ext4 image (auto-detects prebuilt Desktop mode)
+#    Or add --personal (enables --with-bt-aac, --kanshi-1080p, --enable-webremote, host TZ, ~/.ssh/id_ed25519.pub)
+#    Extra flags: --tz <Zone> --ssh-key <pub> --archive-uuid <UUID> --with-bt-aac --kanshi-1080p --enable-webremote
+./install.sh --build-image --user <username> --bt-fw-dir /path/to/unit-backup/firmware
+
+# 3. Safely write image to a USB PARTITION (refuses whole disks, eMMC, and mounted targets)
+./install.sh --write-usb --img ./out/jmsd-root-b3.1.img --dev /dev/sdX1
+
+# 4. Pre-flight check, backup, flash inactive boot_a, and boot Option B
+./install.sh --check --stb-ip <STB_IP>
+./install.sh --backup --stb-ip <STB_IP> --out ./bk
 ./install.sh --flash-boot --stb-ip <STB_IP> [--yes]
-./install.sh --boot-usb --stb-ip <STB_IP> --uuid <UUID> [--dry-run]
+./install.sh --boot-usb --stb-ip <STB_IP> --uuid <UUID> --extra-args "usb-storage.quirks=0bc2:2312:u"
+
+# Utilities
+./install.sh --verify                              # check SHA256SUMS
+./install.sh --dmesg --stb-ip <STB_IP>             # read DMESG-ML (+56M) & crumb (+60M)
 ./install.sh --restore-android-env --stb-ip <STB_IP>
 ```
 

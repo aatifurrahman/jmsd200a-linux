@@ -1,12 +1,16 @@
 # Mainline Kernel Roadmap (Rebasing onto Linus' `torvalds/linux`)
 
-Today this repo imports prebuilt `7.3.9-jmsc200a-b3` binaries (from upstream `linux-amlogic-sc2` tag `sc2-v7.3.9-v6.0`, commit `f071cbe4f`) plus our two `JMSD200A` DTS patches in [patches/kernel/](../patches/kernel/).
+Today this repo imports prebuilt `7.3.9-jmsc200a-b3` binaries (from upstream `linux-amlogic-sc2` tag `sc2-v7.3.9-v6.0`, commit `f071cbe4f`) plus our `JMSD200A` DTS, CEC, and MMC timeout patches in [patches/kernel/](../patches/kernel/).
 
 When rebasing cleanly onto **Linus' mainline `torvalds/linux`** (as individual subsystems merge upstream), track these required SC2 patch groups:
 
 ## 1. Our `JMSD200A` Board Delta (`patches/kernel/`)
 - `0001-arm64-dts-amlogic-add-Jio-JMSD200A-board-DTS-on-sc2-.patch`
 - `0002-arm64-dts-amlogic-jmsd200a-drop-mmc-hs400-1_8v-use-H.patch`
+- `0003-media-cec-meson-ao-cec-g12a-add-SC2-S905X4-CEC-B.patch`
+- `0004-arm64-dts-amlogic-jmsd200a-enable-HDMI-CEC.patch`
+- `0005-mmc-meson-gx-Time-out-requests-the-controller-never-.patch` *(backported from `sc2-v7.3.9-v6.1` commit `ea84c2e1c`; prevents infinite D-state hangs if `meson-gx-mmc` misses an IRQ for eMMC or SDIO Wi-Fi)*
+- **Intentionally skipped from `sc2-v7.3.9-v6.1`:** `bf789bfdb`, `218d2a2c8`, and `c66b5d0ec` only concern eMMC `HS400` tuning/fallback. They do not affect USB flash drive/SSD/HDD rootfs devices, and are unnecessary while `JMSD200A` stays on `HS200` via patch `0002`.
 - Board-specific highlights vs `jmsc200a`: active-low `gpio-leds` (`jmsd:green:power` `gpiod 11`, `jmsd:red:power` `gpioz 9`), `RTL8822CS` (`realtek,rtl8822cs-bt`), `HS200`-only eMMC (`BJTD4R`), `dr_mode="host"` on both USB controllers.
 
 ## 2. Upstream SC2 Patch Groups Required Until Merged in `torvalds/linux`

@@ -1,0 +1,82 @@
+name: Build Kodi 22 Binary Addons (native arm64)
+
+on:
+  workflow_dispatch:
+    inputs:
+      addons:
+        description: "Space-separated Kodi 22 addons to build"
+        type: string
+        default: "pvr.iptvsimple inputstream.adaptive inputstream.ffmpegdirect"
+      kodi_branch:
+        description: "Upstream Kodi addon branch"
+        type: string
+        default: "Piers"
+      kodi_deb_url:
+        description: "Direct URL to jmsc200a-kodi_22.0~rc2-1jmsc1_arm64.deb (leave blank if providing via ffmpeg+kodi workflow)"
+        type: string
+        default: ""
+      ffmpeg_deb_url:
+        description: "Direct URL to jmsc200a-ffmpeg-v4l2request_9.0.2+armsocad8c2e3-5jmsc1_arm64.deb"
+        type: string
+        default: ""
+
+jobs:
+  build-kodi-addons-arm64:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 90
+    permissions:
+      contents: read
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install host prerequisites
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends \
+            debootstrap debian-archive-keyring curl file binutils dpkg-dev xz-utils patch git
+
+      - name: Seed arm64 chroot with FFmpeg + Kodi 22 headers
+        env:
+          FFMPEG_URL: ${{ inputs.ffmpeg_deb_url }}
+          KODI_URL: ${{ inputs.kodi_deb_url }}
+        run: |
+          mkdir -p out/debs
+          if [ -n "$FFMPEG_URL" ]; then
+            curl -fsSL -o out/debs/ffmpeg.deb "$FFMPEG_URL"
+          else
+            sudo JOBS="$(nproc)" bash build/build-ffmpeg-v4l2request.sh /var/tmp/jmsd-arm64-chroot out/debs
+            cp out/debs/jmsc200a-ffmpeg-v4l2request_*_arm64.deb out/debs/ffmpeg.deb
+          fi
+          if [ -n "$KODI_URL" ]; then
+            curl -fsSL -o out/debs/kodi.deb "$KODI_URL"
+          else
+            sudo JOBS="$(nproc)" bash build/build-kodi.sh /var/tmp/jmsd-arm64-chroot out/debs
+            cp out/debs/jmsc200a-kodi_*_arm64.deb out/debs/kodi.deb
+          fi
+          sudo bash -c 'set -euo pipefail
+            source build/lib-arm64-chroot.sh
+            ac_ensure /var/tmp/jmsd-arm64-chroot
+            cp out/debs/ffmpeg.deb out/debs/kodi.deb /var/tmp/jmsd-arm64-chroot/tmp/
+            ac_run /var/tmp/jmsd-arm64-chroot sh -c "dpkg -i /tmp/ffmpeg.deb /tmp/kodi.deb || apt-get install -y --no-install-recommends -f; rm -f /tmp/ffmpeg.deb /tmp/kodi.deb"
+            ac_umount /var/tmp/jmsd-arm64-chroot'
+
+      - name: Build Kodi 22 binary addons (arm64)
+        env:
+          ADDONS: ${{ inputs.addons }}
+          KODI_ADDON_BRANCH: ${{ inputs.kodi_branch }}
+        run: |
+          # shellcheck disable=SC2086
+          sudo JOBS="$(nproc)" KODI_ADDON_BRANCH="$KODI_ADDON_BRANCH" \
+            bash build/build-kodi-addons.sh /var/tmp/jmsd-arm64-chroot out/debs $ADDONS
+
+      - name: Upload Kodi 22 addons .deb
+        uses: actions/upload-artifact@v4
+        with:
+          name: jmsc200a-kodi-addons-arm64
+          path: |
+            out/debs/jmsc200a-kodi-addons_*_arm64.deb
+            out/debs/jmsc200a-kodi-addons_*_arm64.deb.sha256
+          if-no-files-found: error
+          retention-days: 30
