@@ -39,12 +39,10 @@ trap 'ac_umount "$CH"' EXIT
 [ -f "$CH$PREFIX/include/kodi/AddonBase.h" ] || die "no Kodi 22 headers in $CH$PREFIX (install jmsc200a-kodi deb first)"
 [ -f "$CH$PREFIX/share/kodi/cmake/AddonHelpers.cmake" ] || die "no Kodi 22 CMake modules in $CH$PREFIX/share/kodi/cmake"
 
-DEPS="build-essential cmake ninja-build pkgconf git curl ca-certificates
+DEPS="build-essential cmake ninja-build pkgconf git curl ca-certificates patch
  libpugixml-dev zlib1g-dev libtinyxml2-dev libexpat1-dev libxml2-dev
- libcurl4-gnutls-dev libssl-dev libflac-dev libogg-dev libbzip2-dev
+ libcurl4-gnutls-dev libssl-dev libflac-dev libogg-dev
  liblzma-dev libgmp-dev libgnutls28-dev libgcrypt20-dev libbz2-dev"
-# Deduplicate libbzip2-dev/libbz2-dev (Debian uses libbz2-dev)
-DEPS=${DEPS//libbzip2-dev/}
 
 log "ensuring build dependencies in $CH"
 # shellcheck disable=SC2086
@@ -72,6 +70,11 @@ for addon in "${ADDONS[@]}"; do
     rm -rf "$CH$B/src/$addon" "$CH$B/build/$addon"
     ac_run "$CH" git clone --depth 1 --branch "$BRANCH" "$url" "$B/src/$addon"
 
+    EXTRA_CMAKE=""
+    case "$addon" in
+        inputstream.adaptive) EXTRA_CMAKE="-DENABLE_INTERNAL_BENTO4=ON -DBUILD_TESTING=OFF" ;;
+    esac
+
     log "configuring & building $addon ($J jobs)"
     ac_run "$CH" sh -ec "export PKG_CONFIG_PATH=$PREFIX/lib/pkgconfig
         cmake -S $B/src/$addon -B $B/build/$addon -G Ninja -Wno-dev \
@@ -85,6 +88,7 @@ for addon in "${ADDONS[@]}"; do
             -DADDONS_SRC_PREFIX=$B/src \
             -DADDON_SRC_PREFIX=$B/src \
             -DPACKAGE_ZIP=OFF \
+            $EXTRA_CMAKE \
             > $B/build/$addon.configure.log 2>&1 || { tail -40 $B/build/$addon.configure.log; exit 1; }
         cmake --build $B/build/$addon -j$J > $B/build/$addon.build.log 2>&1 || { tail -40 $B/build/$addon.build.log; exit 1; }
         DESTDIR=$B/root cmake --install $B/build/$addon >/dev/null"
