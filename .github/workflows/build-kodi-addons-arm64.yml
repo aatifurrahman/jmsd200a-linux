@@ -11,12 +11,20 @@ on:
         description: "Upstream Kodi addon branch"
         type: string
         default: "Piers"
-      kodi_deb_url:
-        description: "Direct URL to jmsc200a-kodi_22.0~rc2-1jmsc1_arm64.deb (leave blank if providing via ffmpeg+kodi workflow)"
+      ffmpeg_run_id:
+        description: "GitHub Actions run ID containing jmsc200a-ffmpeg-v4l2request-arm64 artifact (optional)"
+        type: string
+        default: ""
+      kodi_run_id:
+        description: "GitHub Actions run ID containing jmsc200a-kodi-arm64 artifact (optional)"
         type: string
         default: ""
       ffmpeg_deb_url:
-        description: "Direct URL to jmsc200a-ffmpeg-v4l2request_9.0.2+armsocad8c2e3-5jmsc1_arm64.deb"
+        description: "Direct URL to jmsc200a-ffmpeg-v4l2request_*_arm64.deb (optional)"
+        type: string
+        default: ""
+      kodi_deb_url:
+        description: "Direct URL to jmsc200a-kodi_*_arm64.deb (optional)"
         type: string
         default: ""
 
@@ -26,6 +34,7 @@ jobs:
     timeout-minutes: 90
     permissions:
       contents: read
+      actions: read
 
     steps:
       - name: Checkout repository
@@ -37,19 +46,41 @@ jobs:
           sudo apt-get install -y --no-install-recommends \
             debootstrap debian-archive-keyring curl file binutils dpkg-dev xz-utils patch git
 
+      - name: Download FFmpeg artifact from prior run
+        if: ${{ inputs.ffmpeg_run_id != '' }}
+        uses: actions/download-artifact@v4
+        with:
+          name: jmsc200a-ffmpeg-v4l2request-arm64
+          run-id: ${{ inputs.ffmpeg_run_id }}
+          github-token: ${{ github.token }}
+          path: out/debs/from-run-ffmpeg
+
+      - name: Download Kodi artifact from prior run
+        if: ${{ inputs.kodi_run_id != '' }}
+        uses: actions/download-artifact@v4
+        with:
+          name: jmsc200a-kodi-arm64
+          run-id: ${{ inputs.kodi_run_id }}
+          github-token: ${{ github.token }}
+          path: out/debs/from-run-kodi
+
       - name: Seed arm64 chroot with FFmpeg + Kodi 22 headers
         env:
           FFMPEG_URL: ${{ inputs.ffmpeg_deb_url }}
           KODI_URL: ${{ inputs.kodi_deb_url }}
         run: |
           mkdir -p out/debs
-          if [ -n "$FFMPEG_URL" ]; then
+          if ls out/debs/from-run-ffmpeg/jmsc200a-ffmpeg-v4l2request_*_arm64.deb >/dev/null 2>&1; then
+            cp out/debs/from-run-ffmpeg/jmsc200a-ffmpeg-v4l2request_*_arm64.deb out/debs/ffmpeg.deb
+          elif [ -n "$FFMPEG_URL" ]; then
             curl -fsSL -o out/debs/ffmpeg.deb "$FFMPEG_URL"
           else
             sudo JOBS="$(nproc)" bash build/build-ffmpeg-v4l2request.sh /var/tmp/jmsd-arm64-chroot out/debs
             cp out/debs/jmsc200a-ffmpeg-v4l2request_*_arm64.deb out/debs/ffmpeg.deb
           fi
-          if [ -n "$KODI_URL" ]; then
+          if ls out/debs/from-run-kodi/jmsc200a-kodi_*_arm64.deb >/dev/null 2>&1; then
+            cp out/debs/from-run-kodi/jmsc200a-kodi_*_arm64.deb out/debs/kodi.deb
+          elif [ -n "$KODI_URL" ]; then
             curl -fsSL -o out/debs/kodi.deb "$KODI_URL"
           else
             sudo JOBS="$(nproc)" bash build/build-kodi.sh /var/tmp/jmsd-arm64-chroot out/debs
