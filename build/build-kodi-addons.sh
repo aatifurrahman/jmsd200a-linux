@@ -40,8 +40,8 @@ trap 'ac_umount "$CH"' EXIT
 [ -f "$CH$PREFIX/share/kodi/cmake/AddonHelpers.cmake" ] || die "no Kodi 22 CMake modules in $CH$PREFIX/share/kodi/cmake"
 
 DEPS="build-essential cmake ninja-build pkgconf git curl ca-certificates patch
- libpugixml-dev zlib1g-dev libtinyxml2-dev libexpat1-dev libxml2-dev
- libcurl4-gnutls-dev libssl-dev libflac-dev libogg-dev
+ nlohmann-json3-dev libpugixml-dev zlib1g-dev libtinyxml2-dev libexpat1-dev libxml2-dev
+ libcurl4-gnutls-dev libssl-dev libflac-dev libogg-dev libspdlog-dev libfmt-dev
  liblzma-dev libgmp-dev libgnutls28-dev libgcrypt20-dev libbz2-dev"
 
 log "ensuring build dependencies in $CH"
@@ -73,6 +73,7 @@ for addon in "${ADDONS[@]}"; do
     EXTRA_CMAKE=""
     case "$addon" in
         inputstream.adaptive) EXTRA_CMAKE="-DENABLE_INTERNAL_BENTO4=ON -DBUILD_TESTING=OFF" ;;
+        inputstream.ffmpegdirect) EXTRA_CMAKE="-DFFMPEG_PATH=$PREFIX -DENABLE_INTERNAL_FFMPEG=OFF" ;;
     esac
 
     log "configuring & building $addon ($J jobs)"
