@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Kodi 22 keymap for JioSTB BLE Remote (0509:0113 / 0509:0114)
+     Installed as /etc/skel/.kodi/userdata/keymaps/jio-ble-remote.xml.
+     Only active inside Kodi; leaves LXQt/labwc bindings untouched.
+     Requires 61-jmsd200a-ble-remote.hwdb (c0041 -> enter). -->
+<keymap>
+  <global>
+    <keyboard>
+      <f8>Info</f8>                          <!-- Info -->
+      <f12>ContextMenu</f12>                <!-- Red -->
+      <f11>OSD</f11>                        <!-- Green -->
+      <f10>CodecInfo</f10>                  <!-- Yellow -->
+      <f9>Fullscreen</f9>                   <!-- Blue -->
+      <help>PlayerProcessInfo</help>        <!-- Help -->
+      <tv>ActivateWindow(TVChannels)</tv>   <!-- TV -->
+      <search>ActivateWindow(Favourites)</search> <!-- Mic / Search -->
+      <f13>ActivateWindow(Videos)</f13>     <!-- OTT 1 -->
+      <f14>ActivateWindow(Music)</f14>      <!-- OTT 2 -->
+      <f15>ActivateWindow(Pictures)</f15>   <!-- OTT 3 -->
+      <f16>ActivateWindow(Settings)</f16>   <!-- OTT 4 -->
+      <f17>ActivateWindow(ShutdownMenu)</f17> <!-- OTT 5 -->
+    </keyboard>
+  </global>
+  <FullscreenVideo>
+    <keyboard>
+      <f8>PlayerProcessInfo</f8>            <!-- Info: HW decode / fps / drops -->
+      <f12>ContextMenu</f12>                <!-- Red -->
+      <f11>NextSubtitle</f11>               <!-- Green: cycle subtitles -->
+      <f10>AudioNextLanguage</f10>          <!-- Yellow: cycle audio track -->
+      <f9>ShowSubtitles</f9>                <!-- Blue: toggle subtitles -->
+      <help>PlayerProcessInfo</help>        <!-- Help: HW decode overlay -->
+    </keyboard>
+  </FullscreenVideo>
+  <VideoMenu>
+    <keyboard>
+      <f12>ContextMenu</f12>
+    </keyboard>
+  </VideoMenu>
+  <TVChannels>
+    <keyboard>
+      <f8>Info</f8>
+      <f12>ContextMenu</f12>
+    </keyboard>
+  </TVChannels>
+</keymap>

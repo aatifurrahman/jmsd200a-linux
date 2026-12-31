@@ -342,6 +342,7 @@ install -D -m 755 "$ROOTFS_OVR/media/jmsc200a-kodi-session.sh" "$MNT/usr/local/b
 install -D -m 644 "$ROOTFS_OVR/media/jmsc200a-kodi.desktop" "$MNT/usr/share/wayland-sessions/jmsc200a-kodi.desktop"
 install -D -m 644 "$ROOTFS_OVR/media/jmsc200a-kodi-menu.desktop" "$MNT/usr/local/share/applications/jmsc200a-kodi.desktop"
 install -D -m 644 "$ROOTFS_OVR/media/kodi-guisettings.xml" "$MNT/etc/skel/.kodi/userdata/guisettings.xml"
+install -D -m 644 "$ROOTFS_OVR/media/kodi-jio-ble-remote.xml" "$MNT/etc/skel/.kodi/userdata/keymaps/jio-ble-remote.xml"
 install -D -m 644 "$ROOTFS_OVR/desktop/50-jmsc200a-switch-session.rules" "$MNT/etc/polkit-1/rules.d/50-jmsc200a-switch-session.rules"
 install -D -m 755 "$ROOTFS_OVR/desktop/jmsc200a-hdmi-volume-once.sh" "$MNT/usr/local/bin/jmsc200a-hdmi-volume-once"
 install -D -m 755 "$ROOTFS_OVR/desktop/jmsc200a-desktop-session.sh" "$MNT/usr/local/bin/jmsc200a-desktop-session"
@@ -476,7 +477,7 @@ if [ "$DESKTOP_MODE" = "full" ] && [ "$DE" != "none" ]; then
     if [ "$DE" = "lxqt" ]; then
         # Complete Wayland desktop set matching upstream build-desktop.sh
         PKGS+=(
-            labwc xwayland swaybg wlr-randr kanshi wdisplays wlopm
+            labwc xwayland swaybg wlr-randr kanshi wdisplays wlopm wtype
             lxqt-session lxqt-panel lxqt-runner lxqt-config lxqt-about
             lxqt-policykit lxqt-notificationd lxqt-qtplugin lxqt-themes lxqt-sudo
             pcmanfm-qt qterminal featherpad lximage-qt
@@ -514,7 +515,7 @@ if [ "$DESKTOP_MODE" = "full" ]; then
 else
     # prebuilt desktop mode: add JMSD200A helpers without touching patched Mesa/labwc
     NEED_PKGS=""
-    for p in earlyoom rtkit ir-keytable v4l-utils wvkbd nm-connection-editor; do
+    for p in earlyoom rtkit ir-keytable v4l-utils wvkbd nm-connection-editor wtype; do
         dpkg -s "\$p" >/dev/null 2>&1 || NEED_PKGS="\$NEED_PKGS \$p"
     done
     if [ -n "\$NEED_PKGS" ]; then
@@ -646,6 +647,18 @@ if [ "$DE" != "none" ]; then
                 break
             fi
         done
+    fi
+
+    if [ "$DESKTOP_MODE" = "prebuilt" ] && [ -f /etc/skel/.config/labwc/rc.xml ] && [ -f /usr/local/share/jmsc200a/labwc-tv-keybinds.xml ]; then
+        if ! grep -q 'key="XF86HomePage"' /etc/skel/.config/labwc/rc.xml; then
+            sed -n '/<!-- JioSTB BLE Remote/,\$p' /usr/local/share/jmsc200a/labwc-tv-keybinds.xml > /tmp/jio-kb.xml
+            awk -v f="/tmp/jio-kb.xml" '
+                !done && /<keybind key="C-A-Delete">/ { print; found_cad=1; next }
+                found_cad && /<\/keybind>/ { print; while ((getline l < f) > 0) print l; found_cad=0; done=1; next }
+                { print }' /etc/skel/.config/labwc/rc.xml > /etc/skel/.config/labwc/rc.xml.new \
+                && mv /etc/skel/.config/labwc/rc.xml.new /etc/skel/.config/labwc/rc.xml
+            rm -f /tmp/jio-kb.xml
+        fi
     fi
 
     # Always sync clean /etc/skel defaults into user home

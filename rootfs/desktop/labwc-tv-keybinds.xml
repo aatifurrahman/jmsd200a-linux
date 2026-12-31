@@ -20,3 +20,54 @@
     <keybind key="C-A-Delete">
       <action name="Execute" command="lxqt-leave" />
     </keybind>
+    <!-- JioSTB BLE Remote (0509:0113 / 0509:0114) desktop-only bindings (LXQt/labwc).
+         Does not affect Kodi, which uses its own keymap (jio-ble-remote.xml).
+         Keyboard hotkeys use wtype (installed by 02b_build_image_chroot.sh). -->
+    <keybind key="XF86HomePage">
+      <action name="Execute" command="/usr/local/bin/jmsc200a-lxqt-desktop menu" />
+    </keybind>
+    <keybind key="XF86Back">
+      <action name="Execute" command="wtype -k Escape" />
+    </keybind>
+    <keybind key="F12"> <!-- Red: close focused window (Alt+F4) -->
+      <action name="Close" />
+    </keybind>
+    <keybind key="F11"> <!-- Green: toggle Wayland on-screen keyboard (wvkbd) -->
+      <action name="Execute" command="sh -c 'pkill -x wvkbd-mobintl || wvkbd-mobintl -L 260 >/dev/null 2>&amp;1 &amp;'" />
+    </keybind>
+    <keybind key="F10"> <!-- Yellow: Tab -->
+      <action name="Execute" command="wtype -k Tab" />
+    </keybind>
+    <keybind key="F9"> <!-- Blue: Alt+Tab window switcher -->
+      <action name="NextWindow" />
+    </keybind>
+    <keybind key="F8"> <!-- Info: Maximize/unmaximize -->
+      <action name="ToggleMaximize" />
+    </keybind>
+    <keybind key="Help"> <!-- Help: BackSpace -->
+      <action name="Execute" command="wtype -k BackSpace" />
+    </keybind>
+    <keybind key="F5"> <!-- F5: Delete -->
+      <action name="Execute" command="wtype -k Delete" />
+    </keybind>
+    <keybind key="XF86Search"> <!-- Mic/Search: Ctrl+L (focus browser/address bar) -->
+      <action name="Execute" command="wtype -M ctrl -k l -m ctrl" />
+    </keybind>
+    <keybind key="XF86TV"> <!-- TV: switch to Kodi 22 -->
+      <action name="Execute" command="systemctl start --no-block jmsc200a-switch-session@kodi.service" />
+    </keybind>
+    <keybind key="F13"> <!-- OTT 1: Firefox -->
+      <action name="Execute" command="firefox" />
+    </keybind>
+    <keybind key="F14"> <!-- OTT 2: File Manager -->
+      <action name="Execute" command="pcmanfm-qt" />
+    </keybind>
+    <keybind key="F15"> <!-- OTT 3: Terminal -->
+      <action name="Execute" command="qterminal" />
+    </keybind>
+    <keybind key="F16"> <!-- OTT 4: Shift+Tab -->
+      <action name="Execute" command="wtype -M shift -k Tab -m shift" />
+    </keybind>
+    <keybind key="F17"> <!-- OTT 5: Leave / Power menu -->
+      <action name="Execute" command="lxqt-leave" />
+    </keybind>
